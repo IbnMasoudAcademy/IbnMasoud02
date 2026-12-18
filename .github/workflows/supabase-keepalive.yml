@@ -1,0 +1,23 @@
+name: Supabase Free-Tier Keepalive
+
+on:
+  schedule:
+    # Twice weekly (Monday & Thursday at 06:00 UTC) to prevent free-tier auto-pause
+    - cron: '0 6 * * 1,4'
+  workflow_dispatch:
+
+jobs:
+  keepalive:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping Supabase Auth Health Endpoint
+        env:
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+        run: |
+          curl --fail --silent --show-error \
+            -X POST "${VITE_SUPABASE_URL}/functions/v1/auth-login" \
+            -H "Content-Type: application/json" \
+            -H "apikey: ${VITE_SUPABASE_ANON_KEY}" \
+            -d '{"action":"health_ping"}'
+          echo ""

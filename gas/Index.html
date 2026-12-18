@@ -1,0 +1,3268 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>أكاديمية ابن مسعود للعلوم الشرعية</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<meta name="theme-color" content="#0F5132">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Readex+Pro:wght@600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#FAFBF9;--ink:#13201A;--mut:#52635A;--line:#DCE6E0;--soft:#F1F6F3;--card:#FFFFFF;
+  --g:#0F5132;--g2:#146C43;--gfield:#0F5132;--onG:#FFFFFF;--gold:#C89B3C;
+  --y:#F4BF14;--yink:#3B2C00;--ok:#108A5A;--okbg:#E3F5EC;--no:#D23F3F;--nobg:#FDEAEA;
+  --part:#B7791F;--partbg:#FDF3DC;--sh:0 2px 10px rgba(15,81,50,.06);
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#0C1310;--ink:#E6EFE9;--mut:#9CB0A5;--line:#24342C;--soft:#141F1A;--card:#121C17;
+    --g:#3FCF95;--g2:#5BE0AA;--gfield:#0D3B2A;--onG:#EAFFF5;--gold:#F6C935;
+    --y:#F6C935;--yink:#2B2000;--ok:#4FD496;--okbg:#10301F;--no:#FF7070;--nobg:#3A1515;
+    --part:#F0B44A;--partbg:#33270C;--sh:0 2px 12px rgba(0,0,0,.3);
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0C1310;--ink:#E6EFE9;--mut:#9CB0A5;--line:#24342C;--soft:#141F1A;--card:#121C17;
+  --g:#3FCF95;--g2:#5BE0AA;--gfield:#0D3B2A;--onG:#EAFFF5;--gold:#F6C935;
+  --y:#F6C935;--yink:#2B2000;--ok:#4FD496;--okbg:#10301F;--no:#FF7070;--nobg:#3A1515;
+  --part:#F0B44A;--partbg:#33270C;--sh:0 2px 12px rgba(0,0,0,.3);
+}
+input[type="tel"]{text-align:right;direction:rtl}
+audio.les-audio{width:100%;height:42px;margin-top:8px;border-radius:10px}
+.print-cert{background:#fff;color:#13201A;border:2px solid #0F5132;border-radius:16px;padding:20px}
+@media print{
+  .hdr,.tabs,.preview-bar,.banner,.toast,.no-print,.modal-bg>.modal>.row-sb{display:none!important}
+  body{background:#fff!important;color:#000!important}
+  .modal-bg{position:static!important;background:#fff!important;display:block!important}
+  .modal{max-height:none!important;overflow:visible!important;box-shadow:none!important;max-width:100%!important;padding:0!important}
+  .print-cert{border:2px solid #0F5132;box-shadow:none}
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);font-family:'IBM Plex Sans Arabic',Tahoma,sans-serif;font-size:15px;line-height:1.6;overflow-x:hidden;min-height:100vh}
+h1,h2,h3,h4,.brand{font-family:'Readex Pro','IBM Plex Sans Arabic',Tahoma,sans-serif;margin:0;line-height:1.35}
+button,input,textarea,select{font-family:inherit;font-size:15px;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);border-radius:12px;min-height:44px;padding:8px 14px;background:var(--soft);color:var(--ink);font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:8px;transition:opacity .15s,transform .08s,border-color .15s}
+button:active{transform:scale(.98)}
+button:disabled{opacity:.48;cursor:not-allowed;transform:none}
+a{color:var(--g);text-decoration:none}
+svg.ic{display:block;flex-shrink:0;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+.ic-18{width:18px;height:18px}.ic-22{width:22px;height:22px}.ic-26{width:26px;height:26px}
+.btn-p{background:var(--gfield);color:var(--onG);border-color:transparent;min-height:48px;font-weight:700}
+.btn-gold{background:var(--gold);color:#1E1500;border-color:transparent;min-height:48px;font-weight:700}
+.btn-s{background:var(--soft);color:var(--g);border:1px solid var(--line);min-height:44px}
+.btn-out{background:var(--card);color:var(--ink);border:1px solid var(--line);min-height:44px}
+.btn-no{background:var(--nobg);color:var(--no);border:1px solid var(--no);min-height:44px}
+.btn-ok{background:var(--okbg);color:var(--ok);border:1px solid var(--ok);min-height:44px}
+.btn-ic{min-width:44px;min-height:44px;width:44px;height:44px;padding:0;border-radius:12px;background:var(--soft);border:1px solid var(--line);color:var(--ink);position:relative}
+.hdr{position:sticky;top:0;z-index:50;height:56px;background:var(--gfield);color:var(--onG);display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;padding:0 max(3vw,10px);gap:8px;box-shadow:0 2px 10px rgba(0,0,0,.14)}
+.hdr-r,.hdr-l{display:flex;align-items:center;gap:6px;min-width:0}
+.hdr-c{display:flex;align-items:center;justify-content:center;min-width:0}
+.brand-wrap{display:flex;align-items:center;gap:8px;min-width:0}
+.brand-logo{width:28px;height:28px;border-radius:8px;object-fit:contain;background:rgba(255,255,255,.12);padding:2px;flex-shrink:0}
+.brand{font-size:15px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:520px){.brand{display:none}.hdr-btn{padding:0;width:44px}}
+.hdr-btn{min-width:44px;min-height:44px;padding:0 10px;border-radius:12px;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.22);color:var(--onG);font-size:13px;position:relative;flex-shrink:0}
+.scope-pill{max-width:100%;min-height:44px;padding:0 12px;border-radius:999px;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.26);color:var(--onG);font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:inline-flex;align-items:center;gap:6px}
+.scope-pill span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.badge{position:absolute;top:2px;left:2px;min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:var(--gold);color:#1E1500;font-size:11px;font-weight:700;display:inline-flex;align-items:center;justify-content:center}
+.sync-dot{width:9px;height:9px;border-radius:50%;display:inline-block;flex-shrink:0}
+.dot-ok{background:#4FD496}.dot-wait{background:#F6C935}.dot-off{background:#FF7070}
+.preview-bar{position:sticky;top:56px;z-index:45;background:var(--y);color:var(--yink);padding:8px max(5vw,16px);display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13.5px;font-weight:700;flex-wrap:wrap}
+.banner{position:sticky;top:56px;z-index:44;background:var(--y);color:var(--yink);padding:10px max(5vw,16px);display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:14px;font-weight:600;box-shadow:0 3px 10px rgba(0,0,0,.1)}
+.main{max-width:860px;margin:0 auto;padding:16px max(5vw,16px) 94px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:14px;box-shadow:var(--sh)}
+.card-soft{background:var(--soft);box-shadow:none}
+.card-y{background:var(--partbg);border-color:var(--gold)}
+.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.row-sb{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.stat{background:var(--soft);border:1px solid var(--line);border-radius:14px;padding:12px 8px;text-align:center}
+.stat-v{font-family:'Readex Pro',sans-serif;font-size:20px;font-weight:700;color:var(--g)}
+.stat-l{font-size:12px;color:var(--mut);margin-top:2px}
+.mut{color:var(--mut);font-size:13.5px}
+.chip{display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:700;background:var(--soft);border:1px solid var(--line);color:var(--ink)}
+.chip-ok{background:var(--okbg);color:var(--ok);border-color:transparent}
+.chip-no{background:var(--nobg);color:var(--no);border-color:transparent}
+.chip-part{background:var(--partbg);color:var(--part);border-color:transparent}
+.chip-g{background:var(--gfield);color:var(--onG);border-color:transparent}
+.chip-btn{min-height:36px;padding:5px 12px;border-radius:999px;font-size:13px;background:var(--card);border:1px solid var(--line);color:var(--ink)}
+.chip-btn.on{background:var(--gfield);color:var(--onG);border-color:var(--gfield)}
+.filter-pill{display:inline-flex;align-items:center;gap:8px;padding:6px 12px;border-radius:999px;background:var(--okbg);color:var(--ok);font-size:13px;font-weight:700;margin-bottom:12px;border:1px solid var(--ok)}
+.bar{height:8px;background:var(--soft);border-radius:999px;overflow:hidden;border:1px solid var(--line)}
+.bar>i{display:block;height:100%;background:var(--g);border-radius:999px;transition:width .25s}
+/* Fixed Bottom Tab Bar — Strict V3.6 Anti-Distortion Grid Contract (T49) */
+.tabs{position:fixed;bottom:0;left:0;right:0;z-index:50;background:var(--card);border-top:1px solid var(--line);display:grid;padding:0 4px env(safe-area-inset-bottom,0);box-shadow:0 -2px 10px rgba(0,0,0,.05)}
+.tabs-6{grid-template-columns:repeat(6,minmax(0,1fr))}
+.tabs-4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.tab{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-width:0;height:62px;min-height:62px;padding:0 2px;background:transparent;border:none;border-radius:0;color:var(--mut);font-weight:600}
+.tab.on{color:var(--g)}
+.tab.on::before{content:'';position:absolute;top:0;left:50%;transform:translateX(-50%);width:24px;height:3px;border-radius:999px;background:var(--g)}
+.tab-ic{position:relative;width:22px;height:22px;flex-shrink:0;display:flex;align-items:center;justify-content:center}
+.tab-lbl{font-size:11px;line-height:1.2;text-align:center;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis;display:block}
+.tbadge{position:absolute;top:-5px;left:-7px;min-width:16px;height:16px;padding:0 4px;border-radius:999px;background:var(--no);color:#fff;font-size:10px;font-weight:700;display:inline-flex;align-items:center;justify-content:center}
+.field{display:flex;flex-direction:column;gap:5px;margin-bottom:12px}
+.field label{font-size:13.5px;font-weight:600;color:var(--ink)}
+.field input,.field textarea,.field select{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);min-height:44px}
+.field textarea{min-height:88px;resize:vertical}
+.err-txt{color:var(--no);font-size:13px;font-weight:600}
+.opt{width:100%;text-align:right;justify-content:space-between;padding:12px 14px;border:1.5px solid var(--line);background:var(--card);border-radius:12px;margin-bottom:8px;font-weight:500}
+.opt.sel{border-color:var(--g);background:var(--okbg);color:var(--ink)}
+.opt.ok{border-color:var(--ok);background:var(--okbg);color:var(--ok);font-weight:700}
+.opt.no{border-color:var(--no);background:var(--nobg);color:var(--no)}
+.sticky-next{position:fixed;bottom:68px;left:0;right:0;z-index:40;padding:8px max(5vw,16px);background:linear-gradient(transparent,var(--bg) 28%);display:flex;justify-content:center}
+.sticky-next>button{width:100%;max-width:828px}
+.fb{border-radius:14px;padding:14px;margin-top:12px;border:1px solid var(--line)}
+.fb-ok{background:var(--okbg);border-color:var(--ok)}
+.fb-part{background:var(--partbg);border-color:var(--part)}
+.fb-no{background:var(--nobg);border-color:var(--no)}
+.locked-card{opacity:.62;background:var(--soft);cursor:not-allowed}
+.tbl-wrap{overflow-x:auto;max-width:100%;border:1px solid var(--line);border-radius:12px}
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:right;vertical-align:top}
+th{background:var(--soft);font-weight:700;white-space:nowrap}
+tr:last-child td{border-bottom:none}
+.tree-node{border-right:2px solid var(--g);padding-right:12px;margin:8px 0}
+.tree-title{font-weight:700;color:var(--g);margin-bottom:4px}
+.tree-pts{margin:4px 0 6px;padding-right:18px}
+.dia-wrap{position:relative;width:100%;max-width:560px;margin:0 auto 12px;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#fff}
+.dia-wrap img{display:block;width:100%;height:auto}
+.dia-spot{position:absolute;transform:translate(-50%,-50%);width:30px;height:30px;min-height:30px;padding:0;border-radius:50%;background:var(--y);color:var(--yink);border:2px solid #fff;font-size:12px;font-weight:700;box-shadow:0 2px 6px rgba(0,0,0,.25)}
+.dia-spot.done{background:var(--ok);color:#fff}
+.modal-bg{position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.52);display:flex;align-items:flex-end;justify-content:center}
+@media(min-width:640px){.modal-bg{align-items:center;padding:16px}}
+.modal{background:var(--card);color:var(--ink);width:100%;max-width:640px;max-height:90vh;overflow-y:auto;border-radius:20px 20px 0 0;padding:18px;box-shadow:0 -4px 24px rgba(0,0,0,.25)}
+@media(min-width:640px){.modal{border-radius:18px}}
+.lightbox{position:fixed;inset:0;z-index:110;background:rgba(0,0,0,.92);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:16px;gap:12px}
+.lightbox img{max-width:100%;max-height:80vh;border-radius:12px;object-fit:contain}
+.media-thumb{width:100%;max-height:220px;object-fit:cover;border-radius:12px;border:1px solid var(--line);cursor:pointer;display:block;margin-top:8px}
+.toast{position:fixed;bottom:76px;left:50%;transform:translateX(-50%);z-index:120;background:#13201A;color:#fff;padding:10px 18px;border-radius:12px;font-size:14px;font-weight:600;max-width:90vw;text-align:center;box-shadow:0 6px 20px rgba(0,0,0,.28)}
+.peaks-svg{width:100%;height:auto;display:block}
+.login-box{max-width:440px;margin:28px auto;padding:24px 20px}
+.login-logo{width:76px;height:76px;margin:0 auto 12px;display:block;object-fit:contain}
+.att-toggle{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.att-toggle button{min-height:36px;padding:4px 9px;border:none;border-radius:0;font-size:12px;background:var(--card)}
+.att-toggle button.on-p{background:var(--ok);color:#fff}
+.att-toggle button.on-e{background:var(--part);color:#fff}
+.att-toggle button.on-a{background:var(--no);color:#fff}
+.subhdr{position:sticky;top:56px;z-index:42;background:var(--bg);border-bottom:1px solid var(--line);padding:8px max(5vw,16px);display:flex;align-items:center;justify-content:space-between;gap:10px}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="modalRoot"></div>
+<div id="lightboxRoot"></div>
+<div id="toastRoot"></div>
+<script>
+'use strict';
+
+// Set this to your deployed Apps Script Web App /exec URL when hosting on GitHub Pages.
+// Leave empty ('') when running directly from Google Apps Script doGet (Drive-only mode) or local test server.
+const API_URL = '';
+
+/* ==================== UNIFIED INLINE SVG ICONS (§16.8, T44) ==================== */
+const ICONS = {
+  home: '<path d="M3 10.5L12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/>',
+  book: '<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v17H6.5A2.5 2.5 0 0 0 4 22z"/><path d="M4 5.5V22"/>',
+  target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/>',
+  tree: '<circle cx="12" cy="5" r="2.5"/><circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="M12 7.5V12m0 0l-6 4.5M12 12l6 4.5"/>',
+  clip: '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V2h6v2M9 11h6M9 15h4"/>',
+  msg: '<path d="M21 12a8 8 0 0 1-11.7 7.1L4 20l1.1-4.8A8 8 0 1 1 21 12z"/>',
+  users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14.5a5 5 0 0 1 5.5 5.5"/>',
+  bell: '<path d="M18 8a6 6 0 1 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"/><path d="M10 19a2 2 0 0 0 4 0"/>',
+  user: '<circle cx="12" cy="8" r="4"/><path d="M4 20a8 8 0 0 1 16 0"/>',
+  back: '<path d="M9 6l6 6-6 6"/>',
+  close: '<path d="M6 6l12 12M18 6L6 18"/>',
+  chev: '<path d="M6 9l6 6 6-6"/>',
+  lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+  unlock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.6-1.6"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+  refresh: '<path d="M20 11a8 8 0 1 0 2 5.3"/><path d="M20 4v7h-7"/>',
+  img: '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="10" r="1.5"/><path d="M21 15l-5-4.5L7 19"/>',
+  wa: '<path d="M20 11.5A8.5 8.5 0 0 1 7.8 19l-3.8 1 1-3.7A8.5 8.5 0 1 1 20 11.5z"/>',
+  award: '<circle cx="12" cy="9" r="5"/><path d="M8.5 13.5L7 21l5-2.5L17 21l-1.5-7.5"/>',
+  gear: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M4.9 4.9l2.1 2.1m10 10l2.1 2.1M2 12h3m14 0h3M4.9 19.1l2.1-2.1m10-10l2.1-2.1"/>',
+  help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 0 1 5 0c0 2-2.5 2-2.5 4"/><circle cx="12" cy="17" r=".8"/>',
+  logout: '<path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><path d="M10 17l5-5-5-5M15 12H3"/>',
+  eye: '<path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z"/><circle cx="12" cy="12" r="2.5"/>',
+  pin: '<path d="M12 17v5M8 4h8l-1 6 3 3H6l3-3z"/>',
+  trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
+  edit: '<path d="M15 4l5 5L8 21H3v-5z"/>',
+  moon: '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4l1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4m11.4-11.4l1.4-1.4"/>',
+  audio: '<path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/>',
+  file: '<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/>',
+  print: '<path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="7"/>',
+  download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5M12 15V3"/>'
+};
+const ic = (name, sz = 18) => `<svg class="ic ic-${sz}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name] || ''}</svg>`;
+
+/* ==================== CORE ALGORITHMS (§8, Normative) ==================== */
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const linkify = raw => esc(raw).replace(/https:\/\/[^\s<]+/g, m => `<a href="${m}" target="_blank" rel="noopener">${m}</a>`).replace(/\n/g, '<br>');
+const nd = s => String(s ?? '').trim()
+  .replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d))
+  .replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d));
+const today = () => { const d = new Date(); return Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5); };
+const todayIso = () => new Date().toISOString().slice(0, 10);
+const IV = [0, 1, 2, 4, 7, 15];
+const r4 = x => Math.round(x * 4) / 4;
+const freq = it => (it && Array.isArray(it.s) ? it.s.filter(c => /^[FY]/.test(c)).length : 0);
+const shuffle_ = arr => { const a = arr.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const wpick = (arr, n) => arr.map(x => ({ x, k: Math.random() * (1 + freq(x)) + (x.trap ? 0.4 : 0) })).sort((a, b) => b.k - a.k).slice(0, n).map(o => o.x);
+const multiScore = (it, sel) => {
+  const ok = it.a.filter(x => sel.has(x)).length;
+  const bad = [...sel].filter(x => !it.a.includes(x)).length;
+  return Math.max(0, (ok / it.a.length) - (bad / Math.max(1, it.d.length)));
+};
+function lisLen(a) {
+  const t = [];
+  a.forEach(x => { let lo = 0, hi = t.length; while (lo < hi) { const m = (lo + hi) >> 1; if (t[m] < x) lo = m + 1; else hi = m; } t[lo] = x; });
+  return t.length;
+}
+const ordScore = (it, picked) => lisLen([...new Set(picked)].map(x => it.a.indexOf(x)).filter(i => i >= 0)) / it.a.length;
+const diaScore = (it, v) => (it.spots.filter(s => v?.spots?.[s.n] === s.lab).length + (v?.name === it.name ? 1 : 0)) / (it.spots.length + 1);
+const phoneOk = p => /^01[0125]\d{8}$/.test(nd(p).replace(/\D/g, ''));
+function waNum(p) {
+  let d = nd(p).replace(/\D/g, '');
+  if (d.startsWith('00')) d = d.slice(2);
+  if (d.length === 11 && d[0] === '0') d = '20' + d.slice(1);
+  else if (d.length === 10 && d[0] === '1') d = '20' + d;
+  return /^20\d{10}$/.test(d) ? d : '';
+}
+const waLink = (num, text) => 'https://wa.me/' + num + '?text=' + encodeURIComponent(text);
+const waShare = text => 'https://wa.me/?text=' + encodeURIComponent(text);
+const firstName = name => String(name || '').trim().split(/\s+/)[0] || '';
+function relDays(ms) {
+  if (!ms) return 'لم يبدأ';
+  const diff = Math.floor((Date.now() - ms) / 864e5);
+  if (diff <= 0) return 'اليوم';
+  if (diff === 1) return 'أمس';
+  if (diff === 2) return 'منذ يومين';
+  if (diff <= 10) return `منذ ${diff} أيام`;
+  return `منذ ${diff} يومًا`;
+}
+const fmtDateAr = ms => ms ? new Date(ms).toLocaleString('ar-EG', { weekday: 'long', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' }) : '';
+
+/* ==================== COMPACT STATE ENCODING (§5, T52) ==================== */
+function decodeItMap(raw, ep = 0) {
+  const base = Number(ep) || 0;
+  const out = {};
+  if (!raw || typeof raw !== 'object') return out;
+  for (const [id, v] of Object.entries(raw)) {
+    if (Array.isArray(v)) out[id] = { b: +v[0] || 0, d: (+v[1] || 0) + base, n: +v[2] || 0, c: +v[3] || 0, l: (+v[4] || 0) + base, w: v.length > 5 && v[5] != null ? +v[5] : 0 };
+    else if (v && typeof v === 'object') out[id] = { b: +v.b || 0, d: +v.d || 0, n: +v.n || 0, c: +v.c || 0, l: +v.l || 0, w: v.w != null ? +v.w : 0 };
+  }
+  return out;
+}
+function computeEpoch(itMap) {
+  let maxL = 0;
+  for (const s of Object.values(itMap || {})) if ((s?.l || 0) > maxL) maxL = s.l;
+  return maxL >= 1000 ? maxL : 0;
+}
+function encodeItCompact(itMap, ep = 0) {
+  const base = Number(ep) || 0;
+  const out = {};
+  for (const [id, s] of Object.entries(itMap || {})) {
+    out[id] = [s.b || 0, (s.d || 0) - base, s.n || 0, Math.round((s.c || 0) * 100) / 100, (s.l || 0) - base, Math.round((s.w || 0) * 100) / 100];
+  }
+  return out;
+}
+function mergeStates(local, server) {
+  const lIt = decodeItMap(local?.it, local?.ep), sIt = decodeItMap(server?.it, server?.ep);
+  const it = { ...sIt };
+  for (const [id, v] of Object.entries(lIt)) {
+    if (!it[id] || v.n > it[id].n || (v.n === it[id].n && v.l >= it[id].l)) it[id] = v;
+  }
+  const days = { ...(server?.days || {}) };
+  for (const [k, v] of Object.entries(local?.days || {})) days[k] = Math.max(days[k] || 0, v || 0);
+  const mm = {};
+  [...(server?.mocks || []), ...(local?.mocks || [])].forEach(m => { if (m && m.id) mm[m.id] = m; });
+  const mocks = Object.values(mm).sort((a, b) => (a.ts || 0) - (b.ts || 0));
+  return { v: 2, u: local?.u || server?.u || '', it, days, mocks, q: local?.q || [], mq: local?.mq || [], cur: local?.cur || null };
+}
+
+/* ==================== GLOBAL APP STATE & STORAGE ==================== */
+let APP_KEY = 'pIMS';
+let TOK = null;
+let MODE = 'student'; // 'student' | 'teacher' | 'preview'
+let BOOT = null;
+let C = { v: 1, course: { name: 'أكاديمية ابن مسعود للعلوم الشرعية', code: 'IMS', title: 'أكاديمية ابن مسعود', teacher: 'أستاذ المادة', signature: 'إدارة أكاديمية ابن مسعود للعلوم الشرعية', appUrl: '', waGroup: '' }, subjects: [], lessons: [], src: {}, trees: {}, blueprint: { total: 20, minutes: 120, sections: [] }, items: [], images: {} };
+let SUBJ_ID = '';
+let BY_LESSON = {};
+let SUBJ_LESSONS = {};
+let UNLOCKED_SET = null;
+let S = null;
+let D = null;
+let SCOPE = { classId: '', subjectId: '' };
+let CLOCK = 0;
+let SYNC_STATE = 'ok'; // 'ok' | 'wait' | 'off'
+let TAB = 'home';
+let T_TAB = 't-home';
+let SUBVIEW = null; // { kind, ... }
+let FILTER_ST = 'all';
+let SEARCH_ST = '';
+let SORT_ST = 'seat';
+let SESSION = null;
+let TIMED_EX = null;
+let MOCK_EX = null;
+let EX_TIMER = null;
+let POLL_TIMER = null;
+let BANNER_Q = [];
+let CUR_BANNER = null;
+let MODAL_STACK = [];
+let MEDIA_MEM = {};
+let TWO_TAP = {};
+let ST_MSGS = [];
+let T_MSGS = [];
+let LOGIN_STAFF = false;
+let MANIFEST_CACHE = null;
+let PUB_INFO = null;
+let THEME = 'auto';
+
+function applyTheme(t) {
+  THEME = t || 'auto';
+  const root = document.documentElement;
+  if (THEME === 'dark' || THEME === 'light') {
+    root.setAttribute('data-theme', THEME);
+    lsSet(APP_KEY + '_theme', THEME);
+  } else {
+    root.removeAttribute('data-theme');
+    lsDel(APP_KEY + '_theme');
+  }
+}
+function isDarkNow() {
+  if (THEME === 'dark') return true;
+  if (THEME === 'light') return false;
+  return !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+}
+function toggleTheme() {
+  applyTheme(isDarkNow() ? 'light' : 'dark');
+  render();
+}
+function toPlayableAudioUrl(u) {
+  const s = String(u || '').trim();
+  const m = s.match(/drive\.google\.com\/file\/d\/([^/]+)/);
+  if (m) return `https://drive.google.com/uc?export=download&id=${m[1]}`;
+  return s;
+}
+function parseTreeText(title, raw) {
+  const lines = String(raw || '').split('\n').map(l => l.trim()).filter(Boolean);
+  const root = { t: title || 'مشجرة', p: [], c: [] };
+  let curBranch = null;
+  lines.forEach(line => {
+    if (line.startsWith('#')) {
+      curBranch = { t: line.replace(/^#+\s*/, '').trim(), p: [] };
+      root.c.push(curBranch);
+    } else {
+      const clean = line.replace(/^[-•*]\s*/, '').trim();
+      if (curBranch) curBranch.p.push(clean);
+      else root.p.push(clean);
+    }
+  });
+  if (!root.p.length) delete root.p;
+  if (!root.c.length) delete root.c;
+  return root;
+}
+
+function lsGet(k) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : null; } catch { return null; } }
+function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
+function lsDel(k) { try { localStorage.removeItem(k); } catch {} }
+const seatKey = () => MODE === 'preview' ? '0' : String(TOK?.seat ?? BOOT?.seat ?? '0');
+const emptyState = () => ({ v: 2, u: seatKey(), it: {}, days: {}, mocks: [], q: [], mq: [], cur: null });
+function saveLocal() {
+  if (!S) return;
+  const ep = computeEpoch(S.it);
+  lsSet(APP_KEY + '_s_' + seatKey(), { ...S, ...(ep ? { ep } : {}), it: encodeItCompact(S.it, ep) });
+}
+function getAppUrl() { return (D?.appUrl || BOOT?.course?.appUrl || C.course.appUrl || location.origin + location.pathname).trim(); }
+
+/* ==================== WHATSAPP BUILDERS (§8, T19, T47, T50) ==================== */
+function fillVars(tpl, s = {}, ctx = {}) {
+  const courseName = ctx.courseName || D?.scope?.subjectName || C.course.name || '';
+  const appUrl = getAppUrl();
+  const sign = D?.course?.signature || BOOT?.course?.signature || C.course.signature || '';
+  const map = {
+    '{الاسم}': firstName(s.name), '{first}': firstName(s.name), '{الاسم_الكامل}': s.name || '',
+    '{رقم_الجلوس}': String(s.seat ?? ''), '{seat}': String(s.seat ?? ''), '{pin}': s.pin || '',
+    '{الرابط}': appUrl, '{URL}': appUrl, '{course_name}': courseName,
+    '{course_code}': D?.course?.code || C.course.code || '', '{app_title}': D?.course?.title || C.course.title || '',
+    '{SIGN}': sign, '{overall}': String(s.overall ?? 0), '{att}': String(s.att ?? 0),
+    '{attN}': String(s.attN ?? 0), '{mastered}': String(s.mastered ?? 0),
+    '{total}': String(ctx.total ?? 0), '{acc}': String(s.acc ?? 0), '{answers}': String(s.answers ?? 0),
+    '{bestMock}': String(s.bestMock ?? 0), '{mock_total}': String(ctx.mockTotal ?? 20),
+    '{relDays}': ctx.relDays || relDays(s.lastAct), '{title}': ctx.title || '',
+    '{n}': String(ctx.n ?? 0), '{dur}': String(ctx.dur ?? 0), '{dl}': ctx.dl || '',
+    '{score}': String(ctx.score ?? 0), '{max}': String(ctx.max ?? 0), '{pct}': String(ctx.pct ?? 0),
+    '{kind}': ctx.kind || '', '{note}': ctx.note || ''
+  };
+  return Object.entries(map).reduce((t, [k, v]) => t.replaceAll(k, v), tpl);
+}
+function buildWaText(key, s = {}, ctx = {}) {
+  if (key === 'remind') {
+    let t = 'السلام عليكم يا {first}،\nتذكير بمراجعة {course_name} ({course_code}) على التطبيق.\n';
+    t += s.lastAct ? 'آخر مراجعة لك كانت {relDays}، وإتقانك الآن {overall}%.\n' : 'لم تبدأ المراجعة على التطبيق بعد، وتكفيك ربع ساعة يوميًا.\n';
+    (ctx.openExams || []).forEach(ex => {
+      t += `\nمطلوب منك امتحان «${ex.title}»: ${ex.ids.length} أسئلة${ex.dur ? ` في ${ex.dur} دقيقة` : ''}${ex.dlTxt ? `، متاح حتى ${ex.dlTxt}` : ''}.\n`;
+    });
+    t += '\nرابط التطبيق: {URL}\nرقم الجلوس: {seat}\nالرقم السري: {pin}\n\n{SIGN}';
+    return fillVars(t, s, ctx);
+  }
+  if (key === 'result') {
+    let t = 'السلام عليكم يا {first}،\nتقرير متابعتك في {course_name} ({course_code}):\n' +
+      '- نسبة الحضور: {att}% ({attN} من المحاضرات)\n' +
+      '- الإتقان على التطبيق: {overall}%، أتقنت {mastered} سؤالًا من {total}\n';
+    if ((s.answers || 0) > 0) t += '- نسبة إجاباتك الصحيحة: {acc}% من {answers} إجابة\n';
+    if ((s.mocks || 0) > 0) t += '- أفضل امتحان تجريبي: {bestMock} من {mock_total}\n';
+    (ctx.submittedExams || []).forEach(r => {
+      t += `- امتحان «${r.title}»: ${r.score} من ${r.max} (${r.pct}%)\n`;
+    });
+    t += '\n{SIGN}';
+    return fillVars(t, s, ctx);
+  }
+  if (key === 'login') {
+    return fillVars('السلام عليكم يا {first}،\nهذه بيانات دخولك على تطبيق {app_title}:\nالرابط: {URL}\nرقم الجلوس: {seat}\nالرقم السري: {pin}\nاحتفظ بالرقم السري لنفسك ولا تعطه لأحد.\n\n{SIGN}', s, ctx);
+  }
+  if (key === 'notice') {
+    let t = 'السلام عليكم يا {first}،\nامتحان جديد في {course_name}: «{title}»\nعدد الأسئلة: {n}';
+    if (ctx.dur) t += '\nالمدة: {dur} دقيقة تبدأ من ضغطك على «ابدأ»';
+    if (ctx.dl) t += '\nمتاح حتى: {dl}';
+    t += '\nتجده في تبويب «امتحان» بعد الدخول برقم جلوسك.\nالرابط: {URL}\n\n{SIGN}';
+    return fillVars(t, s, ctx);
+  }
+  if (key === 'examRes') {
+    if (ctx.notSubmitted) {
+      let t = 'السلام عليكم يا {first}،\nلم تسلّم امتحان «{title}» بعد.';
+      if (ctx.dl) t += '\nمتاح حتى: {dl}';
+      t += '\nالرابط: {URL}\n\n{SIGN}';
+      return fillVars(t, s, ctx);
+    }
+    let t = 'السلام عليكم يا {first}،\nنتيجتك في امتحان «{title}»: {score} من {max} ({pct}%).';
+    if (ctx.late) t += '\nسُلّم بعد انتهاء الوقت.';
+    t += '\nتجد التصحيح في تبويب «امتحان» على التطبيق.\n\n{SIGN}';
+    return fillVars(t, s, ctx);
+  }
+  if (key === 'lessonOpen') {
+    return fillVars('السلام عليكم يا شباب،\nتم فتح الدرس {n}: «{title}» في مادة {course_name} على التطبيق.\nيمكنكم البدء في مراجعته والتدرب عليه الآن.\nالرابط: {URL}\n\n{SIGN}', s, ctx);
+  }
+  if (key === 'manualRes') {
+    let t = 'السلام عليكم يا {first}،\nدرجتك في {kind} «{title}» ({course_name}): {score} من {max} ({pct}%).';
+    if (ctx.note) t += '\nملاحظة الأستاذ: {note}';
+    t += '\n\n{SIGN}';
+    return fillVars(t, s, ctx);
+  }
+  return fillVars(ctx.customText || '', s, ctx);
+}
+
+/* ==================== API TRANSPORT (§3 & §12 S9/S12) ==================== */
+async function api(fn, args = [], attempt = 0) {
+  let res;
+  if (window.google && google.script && google.script.run) {
+    res = await new Promise((resolve, reject) => {
+      google.script.run.withSuccessHandler(resolve).withFailureHandler(reject)[fn](...args);
+    });
+  } else {
+    const r = await fetch(API_URL || '/exec', {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ fn, args })
+    });
+    res = await r.json();
+  }
+  if (res && res.busy && attempt < 3) {
+    await new Promise(r => setTimeout(r, 2000));
+    return api(fn, args, attempt + 1);
+  }
+  if (res && res.auth) {
+    logout(res.msg || 'انتهت الجلسة، سجّل الدخول مجددًا');
+    return res;
+  }
+  return res;
+}
+
+/* ==================== TOAST, LIGHTBOX & NAVIGATION STACK (§16.7, T42) ==================== */
+let toastTimer = null;
+function toast(msg) {
+  const el = document.getElementById('toastRoot');
+  if (!el) return;
+  el.innerHTML = `<div class="toast" role="status">${esc(msg)}</div>`;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.innerHTML = ''; }, 3000);
+}
+
+function twoTap(key, btn, fn) {
+  if (TWO_TAP[key] && Date.now() - TWO_TAP[key] < 3000) {
+    delete TWO_TAP[key];
+    fn();
+  } else {
+    TWO_TAP[key] = Date.now();
+    const orig = btn.innerHTML;
+    btn.dataset.orig = orig;
+    btn.textContent = 'تأكيد؟';
+    setTimeout(() => { if (TWO_TAP[key] && Date.now() - TWO_TAP[key] >= 2900) { delete TWO_TAP[key]; if (btn.isConnected) btn.innerHTML = orig; } }, 3000);
+  }
+}
+
+function pushNavState(entry) {
+  try { history.pushState({ ...entry, scrollY: window.scrollY }, ''); } catch {}
+}
+
+function openModal(title, bodyHtml, opts = {}) {
+  MODAL_STACK.push({ title, bodyHtml, opts, scrollY: window.scrollY });
+  pushNavState({ modal: MODAL_STACK.length });
+  renderModals();
+}
+
+function closeModalSilent() {
+  if (!MODAL_STACK.length) return;
+  MODAL_STACK.pop();
+  renderModals();
+}
+
+function closeModal(fromPop = false) {
+  if (!MODAL_STACK.length) return;
+  const top = MODAL_STACK.pop();
+  renderModals();
+  if (!fromPop) { try { history.back(); } catch {} }
+  else if (top && top.scrollY != null) setTimeout(() => window.scrollTo(0, top.scrollY), 10);
+}
+
+function closeAllModals() {
+  MODAL_STACK = [];
+  renderModals();
+}
+
+function renderModals() {
+  const root = document.getElementById('modalRoot');
+  if (!MODAL_STACK.length) { root.innerHTML = ''; return; }
+  const top = MODAL_STACK[MODAL_STACK.length - 1];
+  root.innerHTML = `<div class="modal-bg" id="modalBackdrop" role="dialog" aria-modal="true">
+    <div class="modal" onclick="event.stopPropagation()">
+      <div class="row-sb" style="margin-bottom:14px">
+        <h3 style="font-size:17px">${esc(top.title)}</h3>
+        <button type="button" class="btn-ic" aria-label="إغلاق" onclick="closeModal()">${ic('close', 18)}</button>
+      </div>
+      <div id="modalBody">${top.bodyHtml}</div>
+    </div>
+  </div>`;
+  document.getElementById('modalBackdrop').addEventListener('click', () => closeModal());
+  if (top.opts.onMount) top.opts.onMount(document.getElementById('modalBody'));
+}
+
+window.addEventListener('keydown', e => {
+  if (e.key === 'Escape') {
+    const lb = document.getElementById('lightboxRoot');
+    if (lb && lb.innerHTML) { lb.innerHTML = ''; return; }
+    if (MODAL_STACK.length) closeModal();
+  }
+});
+
+window.addEventListener('popstate', e => {
+  if (MODAL_STACK.length) {
+    closeModal(true);
+    return;
+  }
+  if (SUBVIEW) {
+    const prevY = e.state?.scrollY || 0;
+    SUBVIEW = null;
+    SESSION = null;
+    MOCK_EX = null;
+    render();
+    setTimeout(() => window.scrollTo(0, prevY), 10);
+  }
+});
+
+/* ==================== MEDIA COMPRESSION, DUAL CACHE & LIGHTBOX (V3.8/V3.9, T51, T53) ==================== */
+async function compressImageFile(file) {
+  const imgUrl = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((res, rej) => {
+      const el = new Image();
+      el.onload = () => res(el);
+      el.onerror = rej;
+      el.src = imgUrl;
+    });
+    const maxDim = 1280;
+    let w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
+    if (w > maxDim || h > maxDim) {
+      const ratio = Math.min(maxDim / w, maxDim / h);
+      w = Math.round(w * ratio); h = Math.round(h * ratio);
+    }
+    const canvas = document.createElement('canvas');
+    canvas.width = w; canvas.height = h;
+    canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+    let q = 0.82;
+    let dataUrl = canvas.toDataURL('image/jpeg', q);
+    while (dataUrl.length * 0.75 > 250 * 1024 && q > 0.35) {
+      q -= 0.12;
+      dataUrl = canvas.toDataURL('image/jpeg', q);
+    }
+    const b64 = dataUrl.split(',')[1];
+    return { mime: 'image/jpeg', b64, dataUrl };
+  } finally {
+    URL.revokeObjectURL(imgUrl);
+  }
+}
+
+async function fetchMediaUrl(mediaId) {
+  if (!mediaId) return null;
+  if (MEDIA_MEM[mediaId]) return MEDIA_MEM[mediaId];
+  const cacheKey = location.origin + '/__media_cache__/' + encodeURIComponent(mediaId);
+  if ('caches' in window) {
+    try {
+      const c = await caches.open('ibn-masoud-media-v39');
+      const hit = await c.match(cacheKey);
+      if (hit) {
+        const j = await hit.json();
+        MEDIA_MEM[mediaId] = j;
+        return j;
+      }
+    } catch {}
+  }
+  const r = await api('getMedia', [TOK.t, mediaId]);
+  if (!r || !r.ok) return null;
+  const obj = { src: `data:${r.mime};base64,${r.b64}`, caption: r.caption || '' };
+  MEDIA_MEM[mediaId] = obj;
+  if ('caches' in window) {
+    try {
+      const c = await caches.open('ibn-masoud-media-v39');
+      await c.put(cacheKey, new Response(JSON.stringify(obj), { headers: { 'Content-Type': 'application/json' } }));
+    } catch {}
+  }
+  return obj;
+}
+
+function openLightbox(src, caption = '') {
+  const root = document.getElementById('lightboxRoot');
+  root.innerHTML = `<div class="lightbox" onclick="document.getElementById('lightboxRoot').innerHTML=''">
+    <button type="button" class="btn-ic" style="position:fixed;top:16px;left:16px;background:rgba(255,255,255,.18);color:#fff;border-color:rgba(255,255,255,.3)" aria-label="إغلاق" onclick="document.getElementById('lightboxRoot').innerHTML=''">${ic('close', 22)}</button>
+    <img src="${src}" alt="${esc(caption)}" onclick="event.stopPropagation()">
+    ${caption ? `<div style="color:#fff;font-size:14px;text-align:center">${esc(caption)}</div>` : ''}
+  </div>`;
+}
+
+function hydrateMediaThumbs(container = document) {
+  container.querySelectorAll('[data-media-id]').forEach(async el => {
+    const mid = el.dataset.mediaId;
+    if (!mid || el.dataset.loaded) return;
+    el.dataset.loaded = '1';
+    const data = await fetchMediaUrl(mid);
+    if (!data) { el.innerHTML = '<div class="mut">تعذّر تحميل الصورة</div>'; return; }
+    el.innerHTML = `<img class="media-thumb" src="${data.src}" alt="${esc(data.caption)}" onclick="openLightbox('${data.src}','${esc(data.caption).replace(/'/g, '')}')">`;
+  });
+}
+
+/* ==================== HYBRID CONTENT LOADER & INDICES (§8, §16.2, T33, T45) ==================== */
+function rebuildIndices() {
+  BY_LESSON = {};
+  SUBJ_LESSONS = {};
+  (C.lessons || []).forEach(l => {
+    const sid = l.subj || 'main';
+    if (!SUBJ_LESSONS[sid]) SUBJ_LESSONS[sid] = new Set();
+    SUBJ_LESSONS[sid].add(l.n);
+  });
+  const unlockedArr = BOOT?.unlockedLessons?.[SUBJ_ID];
+  if (Array.isArray(unlockedArr)) {
+    UNLOCKED_SET = new Set(unlockedArr);
+  } else {
+    const list = (C.lessons || []).filter(l => l.unlocked !== false).map(l => l.n);
+    UNLOCKED_SET = list.length ? new Set(list) : null;
+  }
+  const active = activeItems();
+  active.forEach(it => {
+    if (it.xo) return;
+    if (UNLOCKED_SET && !UNLOCKED_SET.has(it.l)) return;
+    if (!BY_LESSON[it.l]) BY_LESSON[it.l] = [];
+    BY_LESSON[it.l].push(it);
+  });
+}
+
+const activeItems = () => {
+  if (SUBJ_ID && SUBJ_LESSONS[SUBJ_ID] && SUBJ_LESSONS[SUBJ_ID].size) {
+    return (C.items || []).filter(i => SUBJ_LESSONS[SUBJ_ID].has(i.l));
+  }
+  return C.items || [];
+};
+const studyItems = () => activeItems().filter(i => !i.xo && (!UNLOCKED_SET || UNLOCKED_SET.has(i.l)));
+const box = id => (S && S.it[id]) ? S.it[id].b : 0;
+const lessonMastery = n => { const xs = BY_LESSON[n] || []; return xs.length ? xs.reduce((a, i) => a + box(i.id) / 5, 0) / xs.length : 0; };
+const dueList = () => studyItems().filter(i => S.it[i.id] && S.it[i.id].d <= today()).sort((a, b) => S.it[a.id].d - S.it[b.id].d || box(a.id) - box(b.id));
+const freshList = () => studyItems().filter(i => !S.it[i.id] && i.t !== 'sc').sort((a, b) => a.l - b.l || freq(b) - freq(a));
+function dailyQueue(n) {
+  const d = dueList().slice(0, n), f = freshList().slice(0, Math.max(0, n - d.length)), q = [];
+  while (d.length || f.length) { if (d.length) q.push(d.shift()); if (f.length) q.push(f.shift()); }
+  return q;
+}
+function calcStreak() {
+  const days = S?.days || {};
+  let t = today(), st = 0;
+  if (!days[t] && days[t - 1]) t -= 1;
+  while (days[t]) { st++; t--; }
+  return st;
+}
+function summary() {
+  const items = studyItems();
+  let seen = 0, mastered = 0, sumBox = 0;
+  items.forEach(i => {
+    const r = S?.it?.[i.id];
+    if (r) { seen++; if (r.b >= 4) mastered++; sumBox += r.b / 5; }
+  });
+  const overall = items.length ? Math.round((sumBox / items.length) * 100) : 0;
+  const lessons = (C.lessons || []).map(l => Math.round(lessonMastery(l.n) * 100));
+  return { seen, mastered, total: items.length, overall, lessons, days: Object.keys(S?.days || {}).length, streak: calcStreak() };
+}
+
+function grade(it, r, mode) {
+  const t = today(), s = S.it[it.id] || { b: 0, d: t, n: 0, c: 0, l: 0, w: 0 };
+  if (r >= 0.8) s.b = s.n === 0 ? 2 : Math.min(5, s.b + 1);
+  else if (r >= 0.5) s.b = Math.max(1, s.b);
+  else s.b = 0;
+  s.d = t + (s.b === 0 ? 1 : IV[s.b]);
+  s.n++; s.c = Math.round((s.c + r) * 100) / 100; s.l = t; s.w = Math.round(r * 100) / 100;
+  S.it[it.id] = s;
+  S.days[t] = (S.days[t] || 0) + 1;
+  S.q.push({ ts: Date.now(), id: it.id, l: it.l, t: it.t, r: s.w, m: mode });
+  saveLocal();
+  SYNC_STATE = 'wait';
+  if (S.q.length >= 6) flush();
+}
+
+async function flush() {
+  if (!S || !TOK || (!S.q.length && !S.mq.length)) return;
+  const evBatch = S.q.slice(0, 300);
+  const mkBatch = S.mq.slice();
+  const ep = computeEpoch(S.it);
+  const payload = {
+    events: evBatch,
+    mocks: mkBatch,
+    sum: summary(),
+    state: JSON.stringify({ v: 2, u: S.u, ...(ep ? { ep } : {}), it: encodeItCompact(S.it, ep), days: S.days, mocks: S.mocks })
+  };
+  try {
+    const r = await api('saveProgress', [TOK.t, payload]);
+    if (r && r.ok) {
+      S.q.splice(0, evBatch.length);
+      S.mq.splice(0, mkBatch.length);
+      saveLocal();
+      SYNC_STATE = S.q.length ? 'wait' : 'ok';
+      updateSyncDot();
+    }
+  } catch {
+    SYNC_STATE = 'off';
+    updateSyncDot();
+  }
+}
+
+function updateSyncDot() {
+  const el = document.getElementById('syncDot');
+  if (!el) return;
+  el.className = 'sync-dot ' + (SYNC_STATE === 'ok' ? 'dot-ok' : SYNC_STATE === 'wait' ? 'dot-wait' : 'dot-off');
+  el.title = SYNC_STATE === 'ok' ? 'محفوظ' : SYNC_STATE === 'wait' ? `${S?.q?.length || 0} للحفظ` : 'غير متصل';
+}
+
+async function loadHybridSubject(subjId) {
+  if (!subjId || !BOOT?.manifestUrl) return;
+  try {
+    if (!MANIFEST_CACHE) {
+      const r = await fetch(BOOT.manifestUrl);
+      if (r.ok) MANIFEST_CACHE = await r.json();
+    }
+    const entry = MANIFEST_CACHE && MANIFEST_CACHE[subjId];
+    if (!entry) return;
+    const ck = `${APP_KEY}_subj_${subjId}_${entry.v}`;
+    let staticDoc = lsGet(ck);
+    if (!staticDoc) {
+      const sr = await fetch(entry.url);
+      if (!sr.ok) return;
+      staticDoc = await sr.json();
+      lsSet(ck, staticDoc);
+    }
+    const delta = (BOOT.delta && BOOT.delta[subjId]) || { upserts: [], disabled: [] };
+    const disSet = new Set(delta.disabled || []);
+    const mergedMap = {};
+    (staticDoc.items || []).forEach(it => { if (!disSet.has(it.id)) mergedMap[it.id] = it; });
+    (delta.upserts || []).forEach(it => { if (!disSet.has(it.id)) mergedMap[it.id] = it; });
+
+    C = {
+      ...C,
+      lessons: staticDoc.lessons || [],
+      src: staticDoc.src || C.src || {},
+      trees: staticDoc.trees || {},
+      items: Object.values(mergedMap),
+      images: staticDoc.images || {}
+    };
+    rebuildIndices();
+  } catch {}
+}
+
+function currentSubjectObj() {
+  const list = BOOT?.subjects || [];
+  return list.find(s => s.id === SUBJ_ID) || list[0] || { id: 'main', name: C.course.name, shortName: C.course.title, kind: 'علمي', dailySize: 15, masteryGoal: 0.8, blueprint: C.blueprint };
+}
+
+function activeBlueprint() {
+  const s = currentSubjectObj();
+  return (s && s.blueprint && Array.isArray(s.blueprint.sections)) ? s.blueprint : C.blueprint;
+}
+
+/* ==================== LOGOUT & AUTH FLOW ==================== */
+function logout(msg) {
+  clearInterval(POLL_TIMER); clearInterval(EX_TIMER);
+  lsDel(APP_KEY + '_tok');
+  lsDel(APP_KEY + '_mode');
+  lsDel(APP_KEY + '_tdash_v3'); // T43: unconditionally wipe teacher dashboard cache on logout
+  TOK = null; BOOT = null; D = null; S = null; SUBVIEW = null; SESSION = null; TIMED_EX = null; MOCK_EX = null; LOGIN_STAFF = false;
+  closeAllModals();
+  render();
+  if (msg) toast(msg);
+}
+
+/* ==================== LOGIN, SELF-REGISTRATION & FORGOT PIN (§9 + Academy Complete) ==================== */
+async function ensurePublicInfo() {
+  if (PUB_INFO) return PUB_INFO;
+  try {
+    const r = await api('getPublicInfo', []);
+    if (r && r.ok) PUB_INFO = r;
+  } catch {}
+  return PUB_INFO || { title: C.course?.title || 'أكاديمية ابن مسعود', adminWaPhone: '', classes: [{ id: 'prep', name: 'الفرقة التمهيدية' }], subjects: [] };
+}
+
+function renderLogin() {
+  const title = PUB_INFO?.title || C.course?.title || 'أكاديمية ابن مسعود';
+  const dark = isDarkNow();
+  return `<div class="main">
+    <div class="card login-box">
+      <div class="row-sb" style="margin-bottom:6px">
+        <span class="mut" style="font-size:12px">بوابة الدخول</span>
+        <button type="button" class="btn-ic" aria-label="تبديل الوضع الليلي" title="تبديل الوضع الليلي" onclick="toggleTheme()">${ic(dark ? 'sun' : 'moon', 18)}</button>
+      </div>
+      <img class="login-logo" src="icons/icon-192.png" alt="${esc(title)}" onerror="this.style.display='none'">
+      <h1 style="text-align:center;font-size:21px;color:var(--g)">${esc(title)}</h1>
+      <p class="mut" style="text-align:center;margin:6px 0 18px">${LOGIN_STAFF ? 'دخول المعلم أو المشرف أو الإدارة' : 'منصة المراجعة والامتحانات للطلاب'}</p>
+      <form id="loginForm" onsubmit="submitLogin(event)">
+        ${LOGIN_STAFF ? `
+          <div class="field"><label for="lCode">كود المعلم أو رقم الهاتف</label><input id="lCode" type="text" autocomplete="username" placeholder="مثال: T01 أو 010xxxxxxxx"></div>
+          <div class="field"><label for="lPin">الرقم السري (6–8 أرقام)</label><input id="lPin" type="password" inputmode="numeric" maxlength="8" required placeholder="أدخل الرقم السري"></div>
+        ` : `
+          <div class="field"><label for="lSeat">رقم الجلوس</label><input id="lSeat" type="tel" inputmode="numeric" maxlength="8" required placeholder="أدخل رقم الجلوس"></div>
+          <div class="field"><label for="lPin">الرقم السري</label><input id="lPin" type="password" inputmode="numeric" maxlength="8" required placeholder="أدخل الرقم السري"></div>
+        `}
+        <div id="loginErr" class="err-txt" style="margin-bottom:10px"></div>
+        <button id="loginBtn" type="submit" class="btn-p" style="width:100%">دخول</button>
+      </form>
+      <div style="display:flex;flex-direction:column;gap:8px;margin-top:14px">
+        <button type="button" class="btn-out" style="width:100%" onclick="LOGIN_STAFF=!LOGIN_STAFF;render()">
+          ${LOGIN_STAFF ? 'دخول الطالب برقم الجلوس' : 'دخول المعلم / المشرف'}
+        </button>
+        <div class="grid2">
+          <button type="button" class="btn-s" onclick="openSelfRegisterModal('student')">${ic('plus', 18)}<span>تسجيل طالب جديد</span></button>
+          <button type="button" class="btn-s" onclick="openSelfRegisterModal('teacher')">${ic('user', 18)}<span>طلب تسجيل معلم</span></button>
+        </div>
+        <button type="button" class="btn-out" style="width:100%;font-size:13.5px" onclick="openForgotPinModal()">نسيت الرقم السري؟</button>
+      </div>
+    </div>
+  </div>`;
+}
+
+async function openSelfRegisterModal(kind) {
+  const info = await ensurePublicInfo();
+  const classes = info.classes?.length ? info.classes : [{ id: 'prep', name: 'الفرقة التمهيدية' }];
+  const subjects = info.subjects || [];
+  openModal(kind === 'teacher' ? 'طلب تسجيل معلم جديد' : 'تسجيل طالب جديد', `<form onsubmit="sendSelfRegistration(event,'${kind}')">
+    <div class="field"><label>الاسم الكامل (ثنائي أو ثلاثي)</label><input id="regName" required placeholder="مثال: عبد الله محمد أحمد"></div>
+    <div class="field"><label>رقم هاتف واتساب (مصري)</label><input id="regPhone" type="tel" required placeholder="01xxxxxxxxx"></div>
+    <div class="field"><label>الفرقة</label><select id="regClass">${classes.map(c => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('')}</select></div>
+    ${kind === 'teacher' && subjects.length ? `<div class="field"><label>المادة المرغوب تدريسها</label><select id="regSubj"><option value="">اختر المادة...</option>${subjects.map(s => `<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('')}</select></div>` : ''}
+    <div class="field"><label>ملاحظة للإدارة (اختياري)</label><input id="regNote" maxlength="200" placeholder="أي تفاصيل إضافية"></div>
+    <div id="regErr" class="err-txt" style="margin-bottom:8px"></div>
+    <button id="regBtn" type="submit" class="btn-p" style="width:100%">إرسال طلب الانضمام</button>
+  </form>`);
+}
+
+async function sendSelfRegistration(e, kind) {
+  e.preventDefault();
+  const name = document.getElementById('regName').value.trim();
+  const phone = nd(document.getElementById('regPhone').value);
+  const classId = document.getElementById('regClass').value;
+  const subjectId = document.getElementById('regSubj')?.value || '';
+  const note = document.getElementById('regNote').value.trim();
+  const err = document.getElementById('regErr');
+  err.textContent = '';
+  if (name.split(/\s+/).length < 2) { err.textContent = 'اكتب الاسم ثنائيًا على الأقل'; return; }
+  if (!phoneOk(phone)) { err.textContent = 'رقم الهاتف المصري غير صحيح (01xxxxxxxxx)'; return; }
+  const btn = document.getElementById('regBtn'); btn.disabled = true;
+  const r = await api('submitRegistration', [{ kind, name, phone, classId, subjectId, note }]);
+  btn.disabled = false;
+  if (!r || !r.ok) { err.textContent = r?.msg || 'تعذّر إرسال الطلب'; return; }
+  const adminWa = waNum(r.adminWaPhone || PUB_INFO?.adminWaPhone || '');
+  const waMsg = `السلام عليكم إدارة ${PUB_INFO?.title || 'أكاديمية ابن مسعود'}،\nأرسلت طلب تسجيل (${kind === 'teacher' ? 'معلم' : 'طالب'}).\nالاسم: ${name}\nالرقم: ${phone}\nأرجو تفعيل الحساب وإرسال بيانات الدخول.`;
+  closeModalSilent();
+  openModal('تم استلام طلبك بنجاح', `<div class="card card-soft">
+    <p style="margin:0 0 8px"><strong>تم تسجيل طلبك في قائمة انتظار موافقة الإدارة.</strong></p>
+    <p class="mut" style="margin:0">لتأكيد ملكية رقمك وتسريع التفعيل، اضغط الزر بالأسفل لإرسال رسالة تأكيد على واتساب الإدارة:</p>
+  </div>
+  ${adminWa
+    ? `<a class="btn-p" style="display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;border-radius:12px" target="_blank" rel="noopener" href="${waLink(adminWa, waMsg)}">${ic('wa', 18)}<span>تأكيد الرقم عبر واتساب الإدارة</span></a>`
+    : `<a class="btn-p" style="display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;border-radius:12px" target="_blank" rel="noopener" href="${waShare(waMsg)}">${ic('wa', 18)}<span>مشاركة طلب التأكيد على واتساب</span></a>`}`);
+}
+
+async function openForgotPinModal() {
+  const info = await ensurePublicInfo();
+  const adminWa = waNum(info.adminWaPhone || '');
+  openModal('استعادة الرقم السري', `<form onsubmit="sendForgotPinWa(event,'${adminWa}')">
+    <div class="field"><label>اسمك الكامل</label><input id="fpName" required placeholder="اكتب اسمك"></div>
+    <div class="field"><label>رقم الجلوس (إن كنت تذكره)</label><input id="fpSeat" type="tel" placeholder="اختياري"></div>
+    <button type="submit" class="btn-p" style="width:100%">${ic('wa', 18)}<span>طلب رقم سري جديد على واتساب الإدارة</span></button>
+  </form>`);
+}
+
+function sendForgotPinWa(e, adminWa) {
+  e.preventDefault();
+  const nm = document.getElementById('fpName').value.trim();
+  const st = nd(document.getElementById('fpSeat').value);
+  const txt = `السلام عليكم إدارة ${PUB_INFO?.title || 'أكاديمية ابن مسعود'}،\nنسيت الرقم السري الخاص بي.\nالاسم: ${nm}${st ? '\nرقم الجلوس: ' + st : ''}\nأرجو إعادة تعيينه.`;
+  window.open(adminWa ? waLink(adminWa, txt) : waShare(txt), '_blank', 'noopener');
+  closeModal();
+}
+
+async function submitLogin(e) {
+  e.preventDefault();
+  const btn = document.getElementById('loginBtn');
+  const errEl = document.getElementById('loginErr');
+  errEl.textContent = '';
+  btn.disabled = true;
+  try {
+    if (LOGIN_STAFF) {
+      const code = document.getElementById('lCode').value.trim();
+      const pin = nd(document.getElementById('lPin').value);
+      const r = await api('teacherLogin', code ? [code, pin] : [pin]);
+      if (!r || !r.ok) { errEl.textContent = r?.msg || 'تعذّر تسجيل الدخول'; btn.disabled = false; return; }
+      TOK = { t: r.token, name: r.name, role: r.role, teacherId: r.teacherId };
+      MODE = 'teacher';
+      lsSet(APP_KEY + '_tok', TOK);
+      lsSet(APP_KEY + '_mode', 'teacher');
+      await startTeacherMode();
+    } else {
+      const seat = nd(document.getElementById('lSeat').value);
+      const pin = nd(document.getElementById('lPin').value);
+      const r = await api('login', [seat, pin]);
+      if (!r || !r.ok) { errEl.textContent = r?.msg || 'تعذّر تسجيل الدخول'; btn.disabled = false; return; }
+      TOK = { t: r.token, seat: r.seat, name: r.name, role: 's', classId: r.classId };
+      MODE = 'student';
+      lsSet(APP_KEY + '_tok', TOK);
+      lsSet(APP_KEY + '_mode', 'student');
+      await startStudentMode();
+    }
+  } catch {
+    errEl.textContent = 'تعذّر الاتصال بالخادم، تحقق من الإنترنت';
+    btn.disabled = false;
+  }
+}
+
+/* ==================== STUDENT HEADER, TABS & NOTIFICATIONS (§9, §11.3, §16.8) ==================== */
+function renderStudentShell(bodyHtml) {
+  const sub = currentSubjectObj();
+  const hasMultiSubj = (BOOT?.subjects?.length || 0) > 1;
+  const pillText = (BOOT?.className ? BOOT.className.replace(/^الفرقة\s+/, '') + ' — ' : '') + (sub.shortName || sub.name || C.course.title);
+  const unreadNotifs = BOOT?.unread?.notifs || 0;
+  const unreadMsgs = BOOT?.unread?.msgs || 0;
+  const isSub = !!SUBVIEW || !!SESSION || !!TIMED_EX || !!MOCK_EX;
+
+  const tabs = [
+    { id: 'home', lbl: 'الرئيسية', icon: 'home' },
+    { id: 'study', lbl: 'ذاكر', icon: 'book' },
+    { id: 'practice', lbl: 'تدرّب', icon: 'target' },
+    { id: 'maps', lbl: 'المشجرات', icon: 'tree' },
+    { id: 'exam', lbl: 'امتحان', icon: 'clip' },
+    { id: 'teacher', lbl: 'الأستاذ', icon: 'msg', badge: unreadMsgs }
+  ];
+
+  return `
+  <header class="hdr">
+    <div class="hdr-r">
+      ${isSub
+        ? `<button type="button" class="hdr-btn" onclick="goBackSub()">${ic('back', 22)}<span>رجوع</span></button>`
+        : `<div class="brand-wrap"><img class="brand-logo" src="icons/icon-192.png" alt="" onerror="this.style.display='none'"><span class="brand">${esc(C.course.title || 'ابن مسعود')}</span></div>`}
+    </div>
+    <div class="hdr-c">
+      ${hasMultiSubj
+        ? `<button type="button" class="scope-pill" onclick="openSubjectPicker()"><span>${esc(pillText)}</span>${ic('chev', 18)}</button>`
+        : `<span class="scope-pill" style="cursor:default"><span>${esc(pillText)}</span></span>`}
+    </div>
+    <div class="hdr-l">
+      <span id="syncDot" class="sync-dot ${SYNC_STATE === 'ok' ? 'dot-ok' : SYNC_STATE === 'wait' ? 'dot-wait' : 'dot-off'}" title="${SYNC_STATE === 'ok' ? 'محفوظ' : 'للحفظ'}"></span>
+      <button type="button" class="hdr-btn" aria-label="الإشعارات" onclick="openNotifsModal()">${ic('bell', 22)}${unreadNotifs ? `<span class="badge">${unreadNotifs}</span>` : ''}</button>
+      <button type="button" class="hdr-btn" aria-label="حسابي" onclick="openStudentProfileModal()">${ic('user', 22)}</button>
+    </div>
+  </header>
+  ${MODE === 'preview' ? `<div class="preview-bar"><span>وضع التجربة كطالب — تظهر باسم «الأستاذ»</span><button type="button" class="btn-out" style="min-height:36px;padding:4px 12px" onclick="leavePreview()">العودة للوحة الأستاذ</button></div>` : ''}
+  ${CUR_BANNER ? `<div class="banner"><span>${esc(CUR_BANNER.text)}</span><button type="button" class="btn-p" style="min-height:36px;padding:4px 12px" onclick="routeTarget('${esc(CUR_BANNER.target)}');dismissBanner()">افتح</button></div>` : ''}
+  <main class="main">${bodyHtml}</main>
+  <nav class="tabs tabs-6" aria-label="التنقل الرئيسي">
+    ${tabs.map(t => `<button type="button" class="tab ${TAB === t.id ? 'on' : ''}" data-tab="${t.id}" onclick="switchStudentTab('${t.id}')">
+      <span class="tab-ic">${ic(t.icon, 22)}${t.badge ? `<span class="tbadge">${t.badge > 99 ? '99+' : t.badge}</span>` : ''}</span>
+      <span class="tab-lbl">${t.lbl}</span>
+    </button>`).join('')}
+  </nav>`;
+}
+
+function goBackSub() {
+  if (TIMED_EX && !TIMED_EX.done) {
+    toast('لا يمكن المغادرة أثناء الامتحان المؤقت — اضغط تسليم');
+    return;
+  }
+  if (SUBVIEW || SESSION || MOCK_EX) {
+    SUBVIEW = null; SESSION = null; MOCK_EX = null; TIMED_EX = null;
+    clearInterval(EX_TIMER);
+    render();
+  }
+}
+
+function switchStudentTab(id) {
+  clearInterval(EX_TIMER);
+  if (TAB === id && (SUBVIEW || SESSION || MOCK_EX)) {
+    SUBVIEW = null; SESSION = null; MOCK_EX = null; TIMED_EX = null;
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  } else {
+    TAB = id; SUBVIEW = null; SESSION = null; MOCK_EX = null; TIMED_EX = null;
+  }
+  if (id === 'teacher') {
+    loadStudentMessages();
+    if (BOOT && BOOT.unread) {
+      BOOT.unread.msgs = 0;
+      api('markRead', [TOK.t, { msgs: Date.now() + CLOCK }]).catch(() => {});
+    }
+  }
+  render();
+}
+
+function openSubjectPicker() {
+  const subs = BOOT?.subjects || [];
+  const html = `<div style="display:flex;flex-direction:column;gap:10px">
+    ${subs.map(s => `<button type="button" class="${s.id === SUBJ_ID ? 'btn-p' : 'btn-out'}" style="justify-content:space-between" onclick="selectStudentSubject('${esc(s.id)}');closeModal()">
+      <span>${esc(s.name)}</span>
+      <span class="chip ${s.kind === 'تلاوة' ? 'chip-part' : 'chip-ok'}">${esc(s.kind)}</span>
+    </button>`).join('')}
+  </div>`;
+  openModal('اختر المادة', html);
+}
+
+async function selectStudentSubject(id) {
+  SUBJ_ID = id;
+  lsSet(APP_KEY + '_subj_id', id);
+  await loadHybridSubject(id);
+  rebuildIndices();
+  SUBVIEW = null; SESSION = null; MOCK_EX = null;
+  render();
+}
+
+function openStudentProfileModal() {
+  const guide = BOOT?.guideUrl;
+  const dark = isDarkNow();
+  const html = `<div style="display:flex;flex-direction:column;gap:10px">
+    <div class="card card-soft" style="margin:0">
+      <div style="font-weight:700">${esc(BOOT?.name || TOK?.name || '')}</div>
+      <div class="mut">رقم الجلوس: ${esc(BOOT?.seat ?? TOK?.seat ?? '')} · ${esc(BOOT?.className || '')}</div>
+      <div class="mut">الحضور الكلي: ${BOOT?.studentAtt?.overall ?? 0}%</div>
+    </div>
+    <button type="button" class="btn-s" onclick="closeModalSilent();toggleTheme()">${ic(dark ? 'sun' : 'moon', 18)}<span>${dark ? 'التبديل للوضع النهاري' : 'التبديل للوضع الليلي'}</span></button>
+    <button type="button" class="btn-s" onclick="closeModalSilent();openPrintableTranscript()">${ic('print', 18)}<span>كشف الدرجات والشهادة (طباعة / PDF)</span></button>
+    ${guide ? `<a class="btn-s" style="display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;border-radius:12px" href="${esc(guide)}" target="_blank" rel="noopener">${ic('help', 18)}<span>دليل الاستخدام</span></a>` : ''}
+    ${C.course.waGroup ? `<a class="btn-s" style="display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;border-radius:12px" href="${esc(C.course.waGroup)}" target="_blank" rel="noopener">${ic('wa', 18)}<span>فتح جروب المادة</span></a>` : ''}
+    <button type="button" class="btn-out" onclick="flush().then(()=>toast('تمت المزامنة'))">${ic('refresh', 18)}<span>مزامنة التقدم الآن</span></button>
+    ${MODE === 'preview'
+      ? `<button type="button" class="btn-gold" onclick="closeModal();leavePreview()">العودة للوحة الأستاذ</button>`
+      : `<button type="button" class="btn-no" onclick="closeModal();logout('تم تسجيل الخروج')">${ic('logout', 18)}<span>تسجيل الخروج</span></button>`}
+  </div>`;
+  openModal('الملف الشخصي', html);
+}
+
+function gradeWord(pct) {
+  if (pct >= 85) return 'ممتاز';
+  if (pct >= 75) return 'جيد جدًا';
+  if (pct >= 65) return 'جيد';
+  if (pct >= 50) return 'مقبول';
+  return 'يحتاج مراجعة';
+}
+
+function openPrintableTranscript(studentObj) {
+  const isStaff = !!studentObj;
+  const name = isStaff ? studentObj.name : (BOOT?.name || TOK?.name || '');
+  const seat = isStaff ? studentObj.seat : (BOOT?.seat ?? TOK?.seat ?? '');
+  const clsName = isStaff ? (D?.scope?.className || '') : (BOOT?.className || '');
+  const attPct = isStaff ? studentObj.attOverall : (BOOT?.studentAtt?.overall ?? 0);
+  const manualList = isStaff
+    ? (D?.manualGrades || []).filter(g => g.scores?.[String(seat)]).map(g => ({ title: g.title, kind: g.kind, date: g.date, score: g.scores[String(seat)].s, max: g.max, pct: Math.round((g.scores[String(seat)].s / g.max) * 100) }))
+    : (BOOT?.manualGrades || []);
+  const timedList = isStaff
+    ? (D?.results || []).filter(r => r.seat === seat && r.status === 'done' && !r.preview).map(r => ({ title: (D.exams || []).find(e => e.id === r.id)?.title || r.id, score: r.score, max: r.max, pct: r.pct }))
+    : (BOOT?.exams || []).filter(e => BOOT.att?.[e.id]?.status === 'done').map(e => ({ title: e.title, score: BOOT.att[e.id].score, max: BOOT.att[e.id].max, pct: BOOT.att[e.id].pct }));
+  const allPcts = [...manualList.map(x => x.pct), ...timedList.map(x => x.pct)];
+  const avgPct = allPcts.length ? Math.round(allPcts.reduce((a, b) => a + b, 0) / allPcts.length) : (isStaff ? studentObj.overall : summary().overall);
+
+  openModal('كشف الدرجات والشهادة', `<div class="print-cert">
+    <div style="text-align:center;border-bottom:2px solid #0F5132;padding-bottom:12px;margin-bottom:14px">
+      <img src="icons/icon-192.png" alt="" style="width:58px;height:58px;object-fit:contain" onerror="this.style.display='none'">
+      <h2 style="color:#0F5132;margin-top:4px">${esc(C.course.name || 'أكاديمية ابن مسعود للعلوم الشرعية')}</h2>
+      <div style="color:#52635A;font-size:13px">كشف درجات ومتابعة طالب — تاريخ الإصدار: ${todayIso()}</div>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px;font-size:14px">
+      <div><strong>اسم الطالب:</strong> ${esc(name)}</div>
+      <div><strong>رقم الجلوس:</strong> ${esc(seat)}</div>
+      <div><strong>الفرقة:</strong> ${esc(clsName)}</div>
+      <div><strong>نسبة الحضور:</strong> ${attPct}%</div>
+      <div><strong>المتوسط العام:</strong> ${avgPct}%</div>
+      <div><strong>التقدير العام:</strong> ${gradeWord(avgPct)}</div>
+    </div>
+    ${timedList.length ? `<h4 style="color:#0F5132;margin:10px 0 6px">الامتحانات الإلكترونية</h4><table><thead><tr><th>الامتحان</th><th>الدرجة</th><th>النسبة</th></tr></thead><tbody>${timedList.map(x => `<tr><td>${esc(x.title)}</td><td>${x.score}/${x.max}</td><td>${x.pct}%</td></tr>`).join('')}</tbody></table>` : ''}
+    ${manualList.length ? `<h4 style="color:#0F5132;margin:12px 0 6px">التقييمات التحريرية والشفوية والعملية</h4><table><thead><tr><th>النوع</th><th>العنوان</th><th>الدرجة</th><th>النسبة</th></tr></thead><tbody>${manualList.map(x => `<tr><td>${esc(x.kind)}</td><td>${esc(x.title)}</td><td>${x.score}/${x.max}</td><td>${x.pct}%</td></tr>`).join('')}</tbody></table>` : ''}
+    ${!timedList.length && !manualList.length ? '<p style="color:#52635A">لا توجد درجات امتحانات مرصودة بعد — التقدير محسوب من مستوى الإتقان.</p>' : ''}
+    <div style="margin-top:18px;text-align:left;font-size:13px;color:#52635A">${esc(C.course.signature || 'إدارة أكاديمية ابن مسعود للعلوم الشرعية')}</div>
+  </div>
+  <button type="button" class="btn-p no-print" style="width:100%;margin-top:12px" onclick="window.print()">${ic('print', 18)}<span>طباعة / حفظ كـ PDF</span></button>`);
+}
+
+function openNotifsModal() {
+  const list = BOOT?.notifs || [];
+  if (BOOT?.unread) {
+    BOOT.unread.notifs = 0;
+    api('markRead', [TOK.t, { notifs: Date.now() + CLOCK }]).catch(() => {});
+  }
+  const canDeviceNotif = ('serviceWorker' in navigator) && ('Notification' in window) && !window.google?.script && Notification.permission !== 'granted';
+  const html = `
+    ${canDeviceNotif ? `<button type="button" class="btn-p" style="width:100%;margin-bottom:12px" onclick="enableDeviceNotifs()">${ic('bell', 18)}<span>تفعيل التنبيهات على الجهاز</span></button>` : ''}
+    ${list.length ? list.map(n => `<button type="button" class="btn-out" style="width:100%;justify-content:space-between;margin-bottom:8px;text-align:right;height:auto;padding:10px 12px" onclick="closeModal();routeTarget('${esc(n.target)}')">
+      <span>${esc(n.text)}</span><span class="mut" style="font-size:12px;flex-shrink:0">${relDays(n.ts)}</span>
+    </button>`).join('') : '<p class="mut" style="text-align:center">لا توجد إشعارات جديدة</p>'}`;
+  openModal('الإشعارات', html);
+  render();
+}
+
+async function enableDeviceNotifs() {
+  try {
+    const p = await Notification.requestPermission();
+    toast(p === 'granted' ? 'تم تفعيل تنبيهات الجهاز' : 'لم يتم منح إذن التنبيهات');
+    closeModal();
+  } catch { toast('المتصفح لا يدعم التنبيهات'); }
+}
+
+function routeTarget(target) {
+  if (!target) return;
+  if (target.startsWith('exam:')) { TAB = 'exam'; render(); }
+  else if (target.startsWith('msg:')) { TAB = 'teacher'; loadStudentMessages(); render(); }
+  else if (target === 't-msgs' && MODE === 'teacher') { T_TAB = 't-msgs'; render(); }
+}
+
+function queueBanners(notifs) {
+  const bk = APP_KEY + '_nb_' + seatKey();
+  const seen = new Set(lsGet(bk) || []);
+  const fresh = (notifs || []).filter(n => (n.kind === 'exam' || n.kind === 'msg' || n.kind === 'reply') && !seen.has(n.id));
+  if (!fresh.length) return;
+  fresh.forEach(n => { seen.add(n.id); BANNER_Q.push(n); });
+  lsSet(bk, [...seen].slice(-200));
+  if (!CUR_BANNER) nextBanner();
+}
+function nextBanner() {
+  if (!BANNER_Q.length) { CUR_BANNER = null; render(); return; }
+  CUR_BANNER = BANNER_Q.shift();
+  try { navigator.vibrate?.(80); } catch {}
+  render();
+  setTimeout(() => { if (CUR_BANNER) nextBanner(); }, 6000);
+}
+function dismissBanner() { CUR_BANNER = null; nextBanner(); }
+
+/* ==================== STUDENT TAB 1: HOME (§9, §16.4, T48) ==================== */
+function renderMasteryFigure(lessons, goal) {
+  if (!lessons.length) return '';
+  if (lessons.length > 16 || BOOT?.course?.homeFigure === 'bars') {
+    return `<div style="display:flex;flex-direction:column;gap:8px">${lessons.map(l => {
+      const pct = Math.round(lessonMastery(l.n) * 100);
+      return `<div style="cursor:pointer" onclick="openLessonDetail(${l.n})">
+        <div class="row-sb" style="font-size:13px"><span>${l.n}. ${esc(l.name)}</span><strong>${pct}%</strong></div>
+        <div class="bar"><i style="width:${pct}%"></i></div>
+      </div>`;
+    }).join('')}</div>`;
+  }
+  const W = 600, H = 160, pad = 28;
+  const vals = lessons.map(l => lessonMastery(l.n));
+  const allZero = vals.every(v => v < 0.02);
+  const step = (W - pad * 2) / Math.max(1, lessons.length);
+  const goalY = H - pad - goal * (H - pad * 2);
+  const paths = lessons.map((l, i) => {
+    const cx = pad + step * (i + 0.5);
+    const h = Math.max(4, vals[i] * (H - pad * 2));
+    const y = H - pad - h;
+    const hw = Math.min(26, step * 0.44);
+    return `<g style="cursor:pointer" onclick="openLessonDetail(${l.n})">
+      <path d="M${cx - hw},${H - pad} Q${cx},${y - h * 0.15} ${cx + hw},${H - pad} Z" fill="var(--g)" opacity="${vals[i] >= goal ? 0.92 : 0.45}"/>
+      <text x="${cx}" y="${H - 8}" text-anchor="middle" font-size="11" fill="var(--mut)">${l.n}</text>
+    </g>`;
+  }).join('');
+  return `<svg class="peaks-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="مستوى الإتقان">
+    <line x1="${pad}" y1="${goalY}" x2="${W - pad}" y2="${goalY}" stroke="var(--gold)" stroke-dasharray="5 5" stroke-width="1.5"/>
+    <line x1="${pad}" y1="${H - pad}" x2="${W - pad}" y2="${H - pad}" stroke="var(--line)" stroke-width="1"/>
+    ${paths}
+  </svg>${allZero ? '<div class="mut" style="text-align:center;margin-top:4px">ابدأ المراجعة اليومية لترى تقدمك في كل درس</div>' : ''}`;
+}
+
+function renderStudentHome() {
+  const sub = currentSubjectObj();
+  const sum = summary();
+  const first = firstName(BOOT?.name || TOK?.name || '');
+
+  // Recitation / Practical mode (تلاوة — §16.4, T48)
+  if (sub.kind === 'تلاوة') {
+    const attSub = BOOT?.studentAtt?.bySubject?.[sub.id] || { pct: 0, attended: 0, total: 0 };
+    const recList = BOOT?.recitationLog?.[sub.id] || [];
+    return `
+      <div class="card">
+        <h2 style="font-size:20px">أهلًا يا ${esc(first)}</h2>
+        <p class="mut" style="margin:4px 0 0">${esc(sub.name)} — متابعة الحضور وسجل التلاوة</p>
+      </div>
+      <div class="grid3" style="margin-bottom:14px">
+        <div class="stat"><div class="stat-v">${attSub.pct}%</div><div class="stat-l">نسبة الحضور</div></div>
+        <div class="stat"><div class="stat-v">${attSub.attended}/${attSub.total}</div><div class="stat-l">الحصص</div></div>
+        <div class="stat"><div class="stat-v">${recList.length}</div><div class="stat-l">تقييمات مسجلة</div></div>
+      </div>
+      <div class="card">
+        <h3 style="font-size:16px;margin-bottom:10px">سجل التلاوة</h3>
+        ${recList.length ? recList.map(r => `<div class="row-sb" style="padding:8px 0;border-bottom:1px solid var(--line)">
+          <div><strong>${esc(r.p || 'تلاوة')}</strong><div class="mut" style="font-size:12px">${esc(r.date)}${r.note ? ' · ' + esc(r.note) : ''}</div></div>
+          <span class="chip ${r.g === 'ممتاز' ? 'chip-ok' : r.g === 'يُعاد' ? 'chip-no' : 'chip-part'}">${esc(r.g || 'تم')}</span>
+        </div>`).join('') : '<p class="mut">لم تُسجّل تقييمات تلاوة بعد.</p>'}
+      </div>`;
+  }
+
+  const pendingExam = (BOOT?.exams || []).find(e => e.active && (!BOOT.att?.[e.id] || BOOT.att[e.id].status !== 'done'));
+  const dq = dailyQueue(sub.dailySize || 15);
+  const dueN = dueList().length;
+  const subLessons = (C.lessons || []).filter(l => (!l.subj || l.subj === sub.id) && (!UNLOCKED_SET || UNLOCKED_SET.has(l.n)));
+  const tNow = today();
+  const recentW = Object.values(S?.it || {}).filter(x => x.l >= tNow - 7 && x.n > 0);
+  const acc7 = recentW.length ? Math.round((recentW.reduce((a, x) => a + (x.w || 0), 0) / recentW.length) * 100) : 0;
+
+  // Client-side achievement badges (V2.1 §9)
+  const masteredLessons = subLessons.filter(l => lessonMastery(l.n) >= 0.8).length;
+  const masteredTraps = studyItems().filter(i => i.trap && box(i.id) >= 4).length;
+  const attPct = BOOT?.studentAtt?.bySubject?.[sub.id]?.pct ?? BOOT?.studentAtt?.overall ?? 0;
+  const badges = [
+    { ok: masteredLessons >= 1, lbl: 'أول درس متقن' },
+    { ok: sum.streak >= 7, lbl: 'سلسلة 7 أيام' },
+    { ok: masteredTraps >= 10, lbl: 'صياد الفخاخ' },
+    { ok: attPct >= 90, lbl: 'حضور منتظم' }
+  ];
+
+  return `
+    <div class="card">
+      <div class="row-sb">
+        <div>
+          <h2 style="font-size:20px">أهلًا يا ${esc(first)}</h2>
+          <div class="mut">أتقنت ${sum.mastered} من ${sum.total} سؤالًا</div>
+        </div>
+        <span class="chip chip-g">${sum.overall}%</span>
+      </div>
+    </div>
+    ${pendingExam ? `<div class="card card-y row-sb">
+      <div><strong>امتحان متاح: ${esc(pendingExam.title)}</strong><div class="mut">${pendingExam.ids.length} سؤالًا${pendingExam.dur ? ` · ${pendingExam.dur} دقيقة` : ''}</div></div>
+      <button type="button" class="btn-gold" onclick="openTimedExam('${esc(pendingExam.id)}')">${BOOT.att?.[pendingExam.id] ? 'أكمل' : 'ابدأ'}</button>
+    </div>` : ''}
+    <div class="card">
+      <div class="row-sb" style="margin-bottom:8px"><h3 style="font-size:15px">خريطة الإتقان</h3><span class="mut" style="font-size:12px">الهدف ${Math.round((sub.masteryGoal || 0.8) * 100)}%</span></div>
+      ${renderMasteryFigure(subLessons, sub.masteryGoal || 0.8)}
+    </div>
+    <div class="card row-sb">
+      <div>
+        <h3 style="font-size:16px">المراجعة اليومية</h3>
+        <div class="mut">${dq.length ? `${dq.length} سؤالًا (${Math.min(dueN, dq.length)} مستحق · ${Math.max(0, dq.length - Math.min(dueN, dq.length))} جديد)` : 'أتممت مراجعة اليوم'}</div>
+      </div>
+      <button type="button" class="btn-p" ${dq.length ? '' : 'disabled'} onclick="startPractice('daily')">${dq.length ? 'ابدأ' : 'أنهيت اليوم'}</button>
+    </div>
+    <div class="grid3" style="margin-bottom:14px">
+      <div class="stat"><div class="stat-v">${sum.streak}</div><div class="stat-l">أيام متتالية</div></div>
+      <div class="stat"><div class="stat-v">${sum.overall}%</div><div class="stat-l">الإتقان الكلي</div></div>
+      <div class="stat"><div class="stat-v">${acc7}%</div><div class="stat-l">دقة آخر 7 أيام</div></div>
+    </div>
+    <div class="card">
+      <h3 style="font-size:15px;margin-bottom:8px">شارات الإنجاز</h3>
+      <div class="row">${badges.map(b => `<span class="chip ${b.ok ? 'chip-ok' : ''}">${ic('award', 18)}${b.lbl}</span>`).join('')}</div>
+    </div>
+    ${Array.isArray(BOOT?.leaderboard) && BOOT.leaderboard.length ? `<div class="card">
+      <h3 style="font-size:15px;margin-bottom:8px">لوحة الشرف — أوائل الفرقة</h3>
+      ${BOOT.leaderboard.map((st, idx) => `<div class="row-sb" style="padding:6px 0;border-bottom:1px solid var(--line)">
+        <span><strong>${idx + 1}.</strong> ${esc(st.name)}</span>
+        <span class="chip chip-ok">${st.overall}%</span>
+      </div>`).join('')}
+    </div>` : ''}
+    <div class="grid2">
+      <button type="button" class="btn-s" onclick="startPractice('traps')">فخاخ الامتحانات</button>
+      <button type="button" class="btn-s" onclick="startPractice('freq')">الأكثر تكرارًا</button>
+      <button type="button" class="btn-s" onclick="startPractice('mistakes')">أخطائي</button>
+      <button type="button" class="btn-s" onclick="TAB='exam';render()">امتحان تجريبي</button>
+    </div>`;
+}
+
+/* ==================== STUDENT TAB 2: STUDY (Drip Locked V3.5 — T45) ==================== */
+function openLessonDetail(n) {
+  if (UNLOCKED_SET && !UNLOCKED_SET.has(n)) { toast('يُفتح بعد شرح الدرس في المعهد'); return; }
+  SUBVIEW = { kind: 'lesson', n };
+  pushNavState({ view: 'lesson', n });
+  render();
+}
+
+function renderStudentStudy() {
+  const sub = currentSubjectObj();
+  if (SUBVIEW?.kind === 'lesson') {
+    const les = (C.lessons || []).find(l => l.n === SUBVIEW.n);
+    const lm = BOOT?.lessonMedia?.[SUBVIEW.n] || {};
+    const audioUrl = lm.audioUrl || les?.audioUrl || '';
+    const pdfUrl = lm.pdfUrl || les?.pdfUrl || '';
+    const items = (BY_LESSON[SUBVIEW.n] || []).slice().sort((a, b) => freq(b) - freq(a));
+    const groups = [
+      ['card', 'أفكار وتعريفات وعلل'], ['cmp', 'مقارنات'], ['dia', 'الرسومات'],
+      ['tf', 'عبارات صح وخطأ (بعد التصويب)'], ['multi', 'أكمل'], ['ord', 'خطوات بالترتيب'],
+      ['mcq', 'حقائق سريعة'], ['sc', 'أسئلة المقال']
+    ];
+    return `
+      <div class="card row-sb">
+        <div><h2 style="font-size:17px">${esc(les?.name || ('الدرس ' + SUBVIEW.n))}</h2><div class="mut">${items.length} سؤالًا · إتقان ${Math.round(lessonMastery(SUBVIEW.n) * 100)}%</div></div>
+        <button type="button" class="btn-p" onclick="startPractice('lesson',${SUBVIEW.n})">تدرّب على الدرس</button>
+      </div>
+      ${audioUrl || pdfUrl ? `<div class="card card-soft">
+        ${audioUrl ? `<div style="margin-bottom:${pdfUrl ? '10px' : '0'}">
+          <div class="row-sb"><strong>${ic('audio', 18)} الدرس الصوتي</strong><a class="mut" style="font-size:12.5px" href="${esc(audioUrl)}" target="_blank" rel="noopener">فتح في نافذة جديدة</a></div>
+          <audio class="les-audio" controls preload="none" src="${esc(toPlayableAudioUrl(audioUrl))}"></audio>
+        </div>` : ''}
+        ${pdfUrl ? `<a class="btn-s" style="display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;border-radius:12px" href="${esc(pdfUrl)}" target="_blank" rel="noopener">${ic('file', 18)}<span>تحميل ملزمة / ملخص الدرس (PDF)</span></a>` : ''}
+      </div>` : ''}
+      ${groups.map(([gt, gTitle]) => {
+        const list = items.filter(i => i.t === gt);
+        if (!list.length) return '';
+        return `<div class="card"><h3 style="font-size:15px;color:var(--g);margin-bottom:10px">${gTitle} (${list.length})</h3>
+          ${list.map(renderStudyFact).join('')}
+        </div>`;
+      }).join('')}`;
+  }
+
+  const subLessons = (C.lessons || []).filter(l => !l.subj || l.subj === sub.id);
+  const bookBanner = sub.bookUrl ? `<div class="card card-soft row-sb">
+    <div><strong>كتاب المقرر (PDF)</strong><div class="mut" style="font-size:12.5px">${esc(sub.name)}</div></div>
+    <a class="btn-p" style="min-height:44px;padding:0 14px;border-radius:12px;display:inline-flex;align-items:center;gap:6px" href="${esc(sub.bookUrl)}" target="_blank" rel="noopener">${ic('file', 18)}<span>فتح الكتاب</span></a>
+  </div>` : '';
+  if (!subLessons.length) return bookBanner + `<div class="card"><p class="mut">لا توجد دروس مضافة لهذه المادة بعد.</p></div>`;
+  return bookBanner + subLessons.map(l => {
+    const unlocked = !UNLOCKED_SET || UNLOCKED_SET.has(l.n);
+    const pct = unlocked ? Math.round(lessonMastery(l.n) * 100) : 0;
+    const cnt = (BY_LESSON[l.n] || []).length;
+    const lm = BOOT?.lessonMedia?.[l.n] || {};
+    const hasAudio = !!(lm.audioUrl || l.audioUrl);
+    const hasPdf = !!(lm.pdfUrl || l.pdfUrl);
+    if (!unlocked) {
+      return `<div class="card locked-card" data-locked-lesson="${l.n}">
+        <div class="row-sb"><strong>${l.n}. ${esc(l.name)}</strong><span class="chip">${ic('lock', 18)} مغلق</span></div>
+        <div class="mut" style="margin-top:6px">يُفتح بعد شرح الدرس في المعهد</div>
+      </div>`;
+    }
+    return `<div class="card" style="cursor:pointer" onclick="openLessonDetail(${l.n})">
+      <div class="row-sb" style="margin-bottom:6px"><strong>${l.n}. ${esc(l.name)}</strong><span class="chip chip-ok">${pct}%</span></div>
+      <div class="bar"><i style="width:${pct}%"></i></div>
+      <div class="row-sb" style="margin-top:6px">
+        <span class="mut" style="font-size:12.5px">${cnt} سؤالًا للمراجعة</span>
+        <span class="row" style="gap:6px">${hasAudio ? `<span class="chip">${ic('audio', 18)} صوتي</span>` : ''}${hasPdf ? `<span class="chip">${ic('file', 18)} PDF</span>` : ''}</span>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function renderStudyFact(it) {
+  const badges = (it.s || []).map(c => `<span class="chip ${/^[FY]/.test(c) ? 'chip-part' : ''}">${esc(c)}</span>`).join('') + (it.trap ? '<span class="chip chip-no">فخ متكرر</span>' : '');
+  let body = '';
+  if (it.t === 'tf') body = `<div><strong>${it.a ? '✓ ' : '✗ '}</strong>${esc(it.q)}${!it.a && it.c ? `<div style="color:var(--ok);margin-top:4px">التصويب: ${esc(it.c)}</div>` : ''}</div>`;
+  else if (it.t === 'mcq' || it.t === 'card') body = `<div><strong>${esc(it.q)}</strong><div style="color:var(--ok);margin-top:4px">${esc(it.a)}</div></div>`;
+  else if (it.t === 'multi') body = `<div><strong>${esc(it.q)}</strong><div style="color:var(--ok);margin-top:4px">${it.a.map(esc).join(' · ')}</div></div>`;
+  else if (it.t === 'ord') body = `<div><strong>${esc(it.q)}</strong><ol style="margin:6px 0;padding-right:20px">${it.a.map(x => `<li>${esc(x)}</li>`).join('')}</ol></div>`;
+  else if (it.t === 'cmp') body = `<div><strong>${esc(it.q)}</strong><div class="tbl-wrap" style="margin-top:6px"><table><thead><tr><th>وجه المقارنة</th><th>${esc(it.h[0])}</th><th>${esc(it.h[1])}</th></tr></thead><tbody>${it.rows.map(r => `<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td><td>${esc(r[2])}</td></tr>`).join('')}</tbody></table></div></div>`;
+  else if (it.t === 'sc') body = `<div><strong>${esc(it.q)}</strong><ul style="margin:6px 0;padding-right:20px">${it.pts.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>`;
+  else if (it.t === 'dia') body = `<div><strong>${esc(it.q)} — ${esc(it.name)}</strong>${C.images?.[it.img] ? `<img style="max-width:100%;border-radius:10px;margin-top:6px" src="${C.images[it.img].src}" alt="${esc(it.name)}">` : ''}</div>`;
+  return `<div style="padding:10px 0;border-bottom:1px solid var(--line)">${body}${it.e || it.note ? `<div class="mut" style="font-size:13px;margin-top:4px">${esc(it.e || it.note)}</div>` : ''}<div class="row" style="margin-top:6px">${badges}</div></div>`;
+}
+
+/* ==================== STUDENT TAB 3: PRACTICE & SESSION RUNNER (§8, §9) ==================== */
+function renderStudentPractice() {
+  const all = studyItems();
+  const traps = all.filter(i => i.trap);
+  const freqs = all.filter(i => freq(i) >= 2 && i.t !== 'sc');
+  const mistakes = all.filter(i => S?.it?.[i.id] && S.it[i.id].w < 0.8);
+  return `
+    <div class="card">
+      <h2 style="font-size:18px;margin-bottom:12px">أنماط التدريب السريع</h2>
+      <div class="grid2">
+        <button type="button" class="btn-p" onclick="startPractice('daily')">المراجعة اليومية (${dailyQueue(currentSubjectObj().dailySize || 15).length})</button>
+        <button type="button" class="btn-s" onclick="startPractice('traps')">فخاخ الامتحانات (${traps.length})</button>
+        <button type="button" class="btn-s" onclick="startPractice('freq')">الأكثر تكرارًا (${freqs.length})</button>
+        <button type="button" class="btn-s" onclick="startPractice('mistakes')">أخطائي (${mistakes.length})</button>
+      </div>
+    </div>
+    <div class="card">
+      <h3 style="font-size:16px;margin-bottom:10px">جلسة مخصصة</h3>
+      <div class="field"><label>عدد الأسئلة</label><select id="custCount"><option value="10">10</option><option value="15" selected>15</option><option value="25">25</option><option value="40">40</option></select></div>
+      <button type="button" class="btn-p" style="width:100%" onclick="startPractice('custom')">ابدأ جلسة مخصصة (${all.filter(i => i.t !== 'sc').length} متاح)</button>
+    </div>`;
+}
+
+function startPractice(mode, lessonN) {
+  let pool = [];
+  const all = studyItems();
+  if (mode === 'daily') pool = dailyQueue(currentSubjectObj().dailySize || 15);
+  else if (mode === 'lesson') pool = (BY_LESSON[lessonN] || []).slice().sort((a, b) => box(a.id) - box(b.id)).slice(0, 15);
+  else if (mode === 'traps') pool = shuffle_(all.filter(i => i.trap)).slice(0, 15);
+  else if (mode === 'freq') pool = all.filter(i => freq(i) >= 2 && i.t !== 'sc').sort((a, b) => freq(b) - freq(a)).slice(0, 15);
+  else if (mode === 'mistakes') pool = shuffle_(all.filter(i => S?.it?.[i.id] && S.it[i.id].w < 0.8)).slice(0, 15);
+  else if (mode === 'custom') {
+    const cnt = Number(document.getElementById('custCount')?.value || 15);
+    pool = shuffle_(all.filter(i => i.t !== 'sc')).slice(0, cnt);
+  }
+  if (!pool.length) { toast('لا توجد أسئلة متاحة لهذا النمط الآن'); return; }
+  SESSION = { mode, q: pool, i: 0, graded: new Set(), scores: [], wrong: [], fb: null, step: 0, sel: new Set(), ord: [], dia: { spots: {}, name: '' }, scTick: new Set(), opts: null };
+  prepSessionItem();
+  pushNavState({ view: 'session' });
+  render();
+}
+
+function prepSessionItem() {
+  const it = SESSION.q[SESSION.i];
+  if (!it) return;
+  SESSION.fb = null; SESSION.step = 0; SESSION.sel = new Set(); SESSION.ord = []; SESSION.dia = { spots: {}, name: '' }; SESSION.scTick = new Set();
+  if (it.t === 'mcq') SESSION.opts = shuffle_([it.a, ...it.d]);
+  else if (it.t === 'multi') SESSION.opts = shuffle_([...it.a, ...it.d]);
+  else if (it.t === 'ord') SESSION.opts = shuffle_(it.a.slice());
+  else if (it.t === 'tf' && !it.a) SESSION.opts = shuffle_([it.c, it.d[0], it.d[1]]);
+  else SESSION.opts = null;
+}
+
+function finishSessionScore(r) {
+  const it = SESSION.q[SESSION.i];
+  if (!SESSION.graded.has(it.id)) {
+    SESSION.graded.add(it.id);
+    grade(it, r, SESSION.mode);
+    SESSION.scores.push(r);
+    if (r < 0.8) SESSION.wrong.push(it);
+    if (r < 0.5 && SESSION.q.length < 60) SESSION.q.push(it);
+  }
+  SESSION.fb = { r };
+  render();
+}
+
+function renderSessionRunner() {
+  if (SESSION.i >= SESSION.q.length) {
+    const mean = SESSION.scores.length ? Math.round((SESSION.scores.reduce((a, b) => a + b, 0) / SESSION.scores.length) * 100) : 0;
+    flush();
+    return `<div class="card" style="text-align:center">
+      <h2 style="font-size:22px;color:var(--g)">أحسنت! انتهت الجلسة</h2>
+      <div class="stat-v" style="font-size:34px;margin:10px 0">${mean}%</div>
+      <div class="mut" style="margin-bottom:14px">أجبت على ${SESSION.scores.length} سؤالًا</div>
+      <div class="grid2">
+        <button type="button" class="btn-p" onclick="startPractice('${SESSION.mode}')">جلسة أخرى</button>
+        <button type="button" class="btn-s" onclick="SESSION=null;TAB='home';render()">الرئيسية</button>
+      </div>
+    </div>
+    ${SESSION.wrong.length ? `<div class="card"><h3 style="font-size:15px;margin-bottom:8px">راجع أخطاءك (${SESSION.wrong.length})</h3>${SESSION.wrong.map(renderStudyFact).join('')}</div>` : ''}`;
+  }
+
+  const it = SESSION.q[SESSION.i];
+  const pct = Math.round(((SESSION.i + 1) / SESSION.q.length) * 100);
+  let body = '';
+
+  if (it.t === 'tf') {
+    if (!SESSION.fb && SESSION.step === 0) {
+      body = `<div class="grid2"><button type="button" class="btn-ok" onclick="ansTf(true)">صح</button><button type="button" class="btn-no" onclick="ansTf(false)">خطأ</button></div>`;
+    } else if (!SESSION.fb && SESSION.step === 1) {
+      body = `<div class="mut" style="margin-bottom:8px">اختر التصويب الصحيح:</div>` + SESSION.opts.map((o, idx) => `<button type="button" class="opt" onclick="ansTfFix(${idx})">${esc(o)}</button>`).join('');
+    }
+  } else if (it.t === 'mcq') {
+    body = SESSION.opts.map((o, idx) => `<button type="button" class="opt ${SESSION.fb ? (o === it.a ? 'ok' : '') : ''}" ${SESSION.fb ? 'disabled' : ''} onclick="finishSessionScore(SESSION.opts[${idx}]===SESSION.q[SESSION.i].a?1:0)">${esc(o)}</button>`).join('');
+  } else if (it.t === 'multi') {
+    body = SESSION.opts.map((o, idx) => `<button type="button" class="opt ${SESSION.sel.has(o) ? 'sel' : ''}" ${SESSION.fb ? 'disabled' : ''} onclick="toggleMultiOpt(${idx})"><span>${esc(o)}</span><span>${SESSION.sel.has(o) ? '✓' : ''}</span></button>`).join('') +
+      (!SESSION.fb ? `<button type="button" class="btn-p" style="width:100%;margin-top:8px" onclick="finishSessionScore(multiScore(SESSION.q[SESSION.i],SESSION.sel))">تحقق</button>` : '');
+  } else if (it.t === 'ord') {
+    body = `<div class="mut" style="margin-bottom:8px">اضغط الخطوات بالترتيب الصحيح (${SESSION.ord.length}/${it.a.length}):</div>` +
+      SESSION.opts.map((o, idx) => {
+        const pos = SESSION.ord.indexOf(o);
+        return `<button type="button" class="opt ${pos >= 0 ? 'sel' : ''}" ${SESSION.fb ? 'disabled' : ''} onclick="pickOrd(${idx})"><span>${esc(o)}</span><span>${pos >= 0 ? pos + 1 : ''}</span></button>`;
+      }).join('') +
+      (!SESSION.fb ? `<div class="grid2" style="margin-top:8px"><button type="button" class="btn-out" onclick="SESSION.ord=[];render()">إعادة</button><button type="button" class="btn-p" ${SESSION.ord.length ? '' : 'disabled'} onclick="finishSessionScore(ordScore(SESSION.q[SESSION.i],SESSION.ord))">تحقق</button></div>` : '');
+  } else if (it.t === 'card' || it.t === 'cmp') {
+    if (SESSION.step === 0 && !SESSION.fb) {
+      body = `<button type="button" class="btn-p" style="width:100%" onclick="SESSION.step=1;render()">أظهر الإجابة</button>`;
+    } else {
+      body = `<div class="card card-soft">${renderStudyFact(it)}</div>` +
+        (!SESSION.fb ? `<div class="grid3"><button type="button" class="btn-ok" onclick="finishSessionScore(1)">عرفتها</button><button type="button" class="btn-s" onclick="finishSessionScore(0.5)">جزئيًا</button><button type="button" class="btn-no" onclick="finishSessionScore(0)">لم أعرفها</button></div>` : '');
+    }
+  } else if (it.t === 'sc') {
+    body = `<div class="mut" style="margin-bottom:8px">علّم النقاط التي ذكرتها في إجابتك:</div>` +
+      it.pts.map((pt, idx) => `<button type="button" class="opt ${SESSION.scTick.has(idx) ? 'sel' : ''}" ${SESSION.fb ? 'disabled' : ''} onclick="SESSION.scTick.has(${idx})?SESSION.scTick.delete(${idx}):SESSION.scTick.add(${idx});render()"><span>${esc(pt)}</span><span>${SESSION.scTick.has(idx) ? '✓' : ''}</span></button>`).join('') +
+      (!SESSION.fb ? `<button type="button" class="btn-p" style="width:100%" onclick="finishSessionScore(SESSION.scTick.size/SESSION.q[SESSION.i].pts.length)">اعتماد التقييم</button>` : '');
+  } else if (it.t === 'dia') {
+    const im = C.images?.[it.img];
+    const labs = shuffle_(it.spots.map(s => s.lab));
+    const names = shuffle_([it.name, ...(it.name_d || [])]);
+    body = `${im ? `<div class="dia-wrap"><img src="${im.src}" alt="${esc(it.name)}"></div>` : ''}
+      ${it.spots.map(sp => `<div class="field"><label>الرقم ${sp.n}</label><select onchange="SESSION.dia.spots[${sp.n}]=this.value"><option value="">اختر...</option>${labs.map(l => `<option value="${esc(l)}" ${SESSION.dia.spots[sp.n] === l ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></div>`).join('')}
+      <div class="field"><label>اسم الشكل</label><select onchange="SESSION.dia.name=this.value"><option value="">اختر...</option>${names.map(nm => `<option value="${esc(nm)}" ${SESSION.dia.name === nm ? 'selected' : ''}>${esc(nm)}</option>`).join('')}</select></div>
+      ${!SESSION.fb ? `<button type="button" class="btn-p" style="width:100%" onclick="finishSessionScore(diaScore(SESSION.q[SESSION.i],SESSION.dia))">تحقق</button>` : ''}`;
+  }
+
+  let fbHtml = '';
+  if (SESSION.fb) {
+    const r = SESSION.fb.r;
+    const cls = r >= 0.99 ? 'fb-ok' : r >= 0.5 ? 'fb-part' : 'fb-no';
+    const lbl = r >= 0.99 ? 'إجابة صحيحة' : r >= 0.5 ? 'صحيحة جزئيًا' : 'إجابة خاطئة';
+    fbHtml = `<div class="fb ${cls}">
+      <strong>${lbl}</strong>
+      ${it.c ? `<div style="margin-top:6px">التصويب: ${esc(it.c)}</div>` : ''}
+      ${it.e || it.note ? `<div class="mut" style="margin-top:4px">${esc(it.e || it.note)}</div>` : ''}
+    </div>
+    <div class="sticky-next"><button type="button" class="btn-p" onclick="SESSION.i++;prepSessionItem();render()">التالي</button></div>`;
+  }
+
+  return `
+    <div class="row-sb" style="margin-bottom:10px">
+      <div class="bar" style="flex:1"><i style="width:${pct}%"></i></div>
+      <span class="mut">${SESSION.i + 1}/${SESSION.q.length}</span>
+      <button type="button" class="btn-out" style="min-height:36px;padding:4px 10px" onclick="flush();SESSION=null;render()">إنهاء</button>
+    </div>
+    <div class="card">
+      <h3 style="font-size:17px;margin-bottom:14px">${esc(it.q)}</h3>
+      ${body}
+      ${fbHtml}
+    </div>`;
+}
+function ansTf(v) {
+  const it = SESSION.q[SESSION.i];
+  if (it.a) finishSessionScore(v ? 1 : 0);
+  else if (v) finishSessionScore(0);
+  else { SESSION.step = 1; render(); }
+}
+function ansTfFix(idx) { finishSessionScore(SESSION.opts[idx] === SESSION.q[SESSION.i].c ? 1 : 0.5); }
+function toggleMultiOpt(idx) { const o = SESSION.opts[idx]; if (SESSION.sel.has(o)) SESSION.sel.delete(o); else SESSION.sel.add(o); render(); }
+function pickOrd(idx) { const o = SESSION.opts[idx]; const i = SESSION.ord.indexOf(o); if (i >= 0) SESSION.ord.splice(i, 1); else SESSION.ord.push(o); render(); }
+
+/* ==================== STUDENT TAB 4: MIND MAPS (Drip Lock V3.6 — T46) ==================== */
+function renderTreeNode(node) {
+  return `<div class="tree-node">
+    <div class="tree-title">${esc(node.t)}</div>
+    ${Array.isArray(node.p) && node.p.length ? `<ul class="tree-pts">${node.p.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
+    ${Array.isArray(node.c) ? node.c.map(renderTreeNode).join('') : ''}
+  </div>`;
+}
+
+function renderStudentMaps() {
+  const sub = currentSubjectObj();
+  const entries = Object.entries(C.trees || {}).filter(([, tr]) => !tr.subj || tr.subj === sub.id);
+  if (SUBVIEW?.kind === 'tree') {
+    const tr = C.trees?.[SUBVIEW.id];
+    if (!tr) return '<div class="card">المشجرة غير موجودة</div>';
+    return `<div class="card">${renderTreeNode(tr)}</div>`;
+  }
+  if (!entries.length) return '<div class="card"><p class="mut">لا توجد مشجرات لهذه المادة بعد.</p></div>';
+  return entries.map(([id, tr]) => {
+    const locked = tr.l && UNLOCKED_SET && !UNLOCKED_SET.has(Number(tr.l));
+    if (locked) {
+      return `<div class="card locked-card" data-locked-tree="${esc(id)}">
+        <div class="row-sb"><strong>${esc(tr.t || id)}</strong><span class="chip">${ic('lock', 18)} مغلق</span></div>
+        <div class="mut" style="margin-top:4px">يُفتح بعد شرح الدرس ${tr.l} في المعهد</div>
+      </div>`;
+    }
+    return `<button type="button" class="card" style="width:100%;justify-content:space-between;text-align:right" onclick="SUBVIEW={kind:'tree',id:'${esc(id)}'};pushNavState({view:'tree',id:'${esc(id)}'});render()">
+      <strong>${esc(tr.t || id)}</strong>${ic('tree', 22)}
+    </button>`;
+  }).join('');
+}
+
+/* ==================== STUDENT TAB 5: EXAMS, MANUAL GRADES & STUDENT FILES (§9, V3.7, V3.8) ==================== */
+function renderStudentExams() {
+  if (TIMED_EX) return renderTimedExamRunner();
+  if (MOCK_EX) return renderMockExamRunner();
+
+  const sub = currentSubjectObj();
+  const exams = (BOOT?.exams || []).filter(e => !e.subjectId || e.subjectId === sub.id);
+  const manualGrades = (BOOT?.manualGrades || []).filter(g => !g.subjectId || g.subjectId === sub.id);
+  const studentFiles = (BOOT?.studentFiles || []).filter(f => !f.subjectId || f.subjectId === sub.id);
+  const bp = activeBlueprint();
+
+  return `
+    <div class="card">
+      <h2 style="font-size:17px;margin-bottom:10px">الامتحانات المؤقتة</h2>
+      ${exams.length ? exams.map(ex => {
+        const a = BOOT?.att?.[ex.id];
+        const statusLbl = !a ? 'جديد' : a.status === 'done' ? `تم (${a.score}/${a.max} — ${a.pct}%)` : 'قيد الحل';
+        return `<div class="row-sb" style="padding:10px 0;border-bottom:1px solid var(--line)">
+          <div><strong>${esc(ex.title)}</strong><div class="mut" style="font-size:12.5px">${ex.ids.length} سؤالًا${ex.dur ? ` · ${ex.dur} دقيقة` : ''}${ex.dlTxt ? ` · حتى ${esc(ex.dlTxt)}` : ''}</div></div>
+          <div class="row">
+            <span class="chip ${a?.status === 'done' ? 'chip-ok' : 'chip-part'}">${esc(statusLbl)}</span>
+            <button type="button" class="btn-p" style="min-height:44px" onclick="openTimedExam('${esc(ex.id)}')">${!a ? 'ابدأ' : a.status === 'done' ? (a.reveal ? 'التصحيح' : 'النتيجة') : 'أكمل'}</button>
+          </div>
+        </div>`;
+      }).join('') : '<p class="mut">لا توجد امتحانات مؤقتة حاليًا.</p>'}
+    </div>
+
+    <div class="card">
+      <h2 style="font-size:17px;margin-bottom:10px">درجات التقييمات والاختبارات الشفوية والعملية</h2>
+      ${manualGrades.length ? manualGrades.map(g => {
+        const linkedFiles = studentFiles.filter(f => f.refId === g.id);
+        return `<div style="padding:10px 0;border-bottom:1px solid var(--line)">
+          <div class="row-sb">
+            <div><span class="chip chip-part">${esc(g.kind)}</span> <strong>${esc(g.title)}</strong><div class="mut" style="font-size:12px">${esc(g.date)}</div></div>
+            <div style="text-align:left"><strong style="color:var(--g)">${g.score} / ${g.max}</strong><div class="mut" style="font-size:12px">${g.pct}%</div></div>
+          </div>
+          ${g.note ? `<div class="mut" style="margin-top:4px">ملاحظة: ${esc(g.note)}</div>` : ''}
+          ${linkedFiles.map(f => `<div data-media-id="${esc(f.id)}"><div class="mut">جارٍ تحميل ورقة الامتحان...</div></div>`).join('')}
+        </div>`;
+      }).join('') : '<p class="mut">لم تُرصد درجات يدوية بعد.</p>'}
+      ${studentFiles.filter(f => !f.refId).length ? `<div style="margin-top:12px"><strong>صور ومرفقات ملفك:</strong>${studentFiles.filter(f => !f.refId).map(f => `<div data-media-id="${esc(f.id)}" style="margin-top:8px"><div class="mut">جارٍ تحميل الصورة...</div></div>`).join('')}</div>` : ''}
+    </div>
+
+    ${sub.kind !== 'تلاوة' ? `<div class="card">
+      <h2 style="font-size:17px;margin-bottom:8px">الامتحان التجريبي (${bp.total} درجة)</h2>
+      <div class="mut" style="margin-bottom:10px">${bp.sections.map(s => s.title).join(' · ')}</div>
+      <button type="button" class="btn-s" style="width:100%" onclick="startMockExam()">ابدأ امتحانًا تجريبيًا جديدًا</button>
+    </div>` : ''}`;
+}
+
+async function openTimedExam(examId) {
+  const ex = (BOOT?.exams || []).find(e => e.id === examId);
+  if (!ex) return;
+  const existing = BOOT?.att?.[examId];
+  if (existing && existing.status === 'done') {
+    TIMED_EX = { ex, done: true, att: existing };
+    render();
+    return;
+  }
+  const r = await api('startExam', [TOK.t, examId]);
+  if (!r || !r.ok) { toast(r?.msg || 'تعذّر بدء الامتحان'); return; }
+  CLOCK = (r.now || Date.now()) - Date.now();
+  if (r.done) {
+    BOOT.att[examId] = r.att;
+    TIMED_EX = { ex, done: true, att: r.att };
+    render();
+    return;
+  }
+  const dk = `${APP_KEY}_ex_${seatKey()}_${examId}`;
+  const draft = lsGet(dk) || { a: {}, ord: ex.ids.slice() };
+  TIMED_EX = { ex, done: false, startedAt: r.startedAt, end: r.end, a: draft.a || {}, ord: draft.ord || ex.ids, idx: 0, failSubmit: false };
+  startExamCountdown();
+  render();
+}
+
+function startExamCountdown() {
+  clearInterval(EX_TIMER);
+  EX_TIMER = setInterval(() => {
+    if (!TIMED_EX || TIMED_EX.done) { clearInterval(EX_TIMER); return; }
+    if (!TIMED_EX.end) return;
+    const rem = Math.max(0, Math.floor((TIMED_EX.end - (Date.now() + CLOCK)) / 1000));
+    const el = document.getElementById('exTimer');
+    if (el) {
+      const m = Math.floor(rem / 60), s = rem % 60;
+      el.textContent = `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+      el.style.color = rem <= 60 ? 'var(--no)' : '';
+    }
+    if (rem <= 0) { clearInterval(EX_TIMER); submitTimedExamNow(); }
+  }, 500);
+}
+
+function saveTimedDraft() {
+  if (!TIMED_EX) return;
+  lsSet(`${APP_KEY}_ex_${seatKey()}_${TIMED_EX.ex.id}`, { a: TIMED_EX.a, ord: TIMED_EX.ord });
+}
+
+async function submitTimedExamNow() {
+  if (!TIMED_EX || TIMED_EX.submitting) return;
+  TIMED_EX.submitting = true;
+  clearInterval(EX_TIMER);
+  try {
+    const r = await api('submitExam', [TOK.t, TIMED_EX.ex.id, TIMED_EX.a]);
+    TIMED_EX.submitting = false;
+    if (!r || !r.ok) {
+      TIMED_EX.failSubmit = true;
+      toast(r?.msg || 'تعذّر التسليم');
+      render();
+      return;
+    }
+    BOOT.att[TIMED_EX.ex.id] = r.att;
+    lsSet(`${APP_KEY}_exa_${seatKey()}_${TIMED_EX.ex.id}`, TIMED_EX.a);
+    lsDel(`${APP_KEY}_ex_${seatKey()}_${TIMED_EX.ex.id}`);
+    TIMED_EX = { ex: TIMED_EX.ex, done: true, att: r.att };
+    render();
+  } catch {
+    TIMED_EX.submitting = false; TIMED_EX.failSubmit = true;
+    toast('انقطع الاتصال، اضغط إعادة محاولة التسليم');
+    render();
+  }
+}
+
+function renderTimedExamRunner() {
+  const { ex } = TIMED_EX;
+  const itemMap = Object.fromEntries((C.items || []).map(i => [i.id, i]));
+  if (TIMED_EX.done) {
+    const a = TIMED_EX.att;
+    return `<div class="card">
+      <h2 style="font-size:19px">${esc(ex.title)}</h2>
+      <div class="stat-v" style="font-size:32px;margin:10px 0">${a.score} / ${a.max} (${a.pct}%)</div>
+      <div class="mut">الزمن: ${a.mins} دقيقة ${a.late ? '· سُلّم متأخرًا' : ''}</div>
+      ${MODE === 'preview' ? `<button type="button" class="btn-no" style="width:100%;margin-top:12px" onclick="resetMyPreviewExam('${esc(ex.id)}')">مسح محاولتي وإعادة التجربة</button>` : ''}
+      <button type="button" class="btn-s" style="width:100%;margin-top:8px" onclick="TIMED_EX=null;render()">عودة للامتحانات</button>
+    </div>
+    ${a.reveal && Array.isArray(a.details) ? `<div class="card"><h3 style="font-size:16px;margin-bottom:8px">التصحيح</h3>${ex.ids.map((id, k) => {
+      const it = itemMap[id]; const sc = a.details[k] || 0; const key = a.key?.[id];
+      return `<div style="padding:8px 0;border-bottom:1px solid var(--line)">
+        <div class="row-sb"><strong>${k + 1}. ${esc(it?.q || id)}</strong><span class="chip ${sc >= 0.99 ? 'chip-ok' : sc > 0 ? 'chip-part' : 'chip-no'}">${sc}/1</span></div>
+        ${key ? `<div class="mut">الإجابة النموذجية: ${esc(Array.isArray(key.a) ? key.a.join(' | ') : (key.a === true ? 'صح' : key.a === false ? 'خطأ' : key.a))}${key.c ? ' — ' + esc(key.c) : ''}</div>` : ''}
+      </div>`;
+    }).join('')}</div>` : '<div class="card mut">يظهر التصحيح بعد انتهاء موعد الامتحان.</div>'}`;
+  }
+
+  const curId = TIMED_EX.ord[TIMED_EX.idx];
+  const it = itemMap[curId] || { id: curId, t: 'tf', q: 'سؤال ' + curId };
+  const val = TIMED_EX.a[curId];
+  let qBody = '';
+  if (it.t === 'tf') {
+    qBody = `<div class="grid2"><button type="button" class="opt ${val === true ? 'sel' : ''}" onclick="TIMED_EX.a['${curId}']=true;saveTimedDraft();render()">صح</button><button type="button" class="opt ${val === false ? 'sel' : ''}" onclick="TIMED_EX.a['${curId}']=false;saveTimedDraft();render()">خطأ</button></div>`;
+  } else if (it.t === 'mcq') {
+    const opts = it.opts || [it.a, ...(it.d || [])];
+    qBody = opts.map(o => `<button type="button" class="opt ${val === o ? 'sel' : ''}" onclick="TIMED_EX.a['${curId}']=${JSON.stringify(o)};saveTimedDraft();render()">${esc(o)}</button>`).join('');
+  } else if (it.t === 'multi') {
+    const opts = it.opts || [...(it.a || []), ...(it.d || [])];
+    const sel = new Set(Array.isArray(val) ? val : []);
+    qBody = opts.map(o => `<button type="button" class="opt ${sel.has(o) ? 'sel' : ''}" onclick="toggleTimedMulti('${curId}',${JSON.stringify(o)})">${esc(o)}</button>`).join('');
+  } else if (it.t === 'ord') {
+    const opts = it.opts || it.a || [];
+    const arr = Array.isArray(val) ? val : [];
+    qBody = opts.map(o => `<button type="button" class="opt ${arr.includes(o) ? 'sel' : ''}" onclick="toggleTimedOrd('${curId}',${JSON.stringify(o)})"><span>${esc(o)}</span><span>${arr.includes(o) ? arr.indexOf(o) + 1 : ''}</span></button>`).join('');
+  }
+
+  return `
+    <div class="card row-sb">
+      <strong>${esc(ex.title)} (${TIMED_EX.idx + 1}/${TIMED_EX.ord.length})</strong>
+      <strong id="exTimer">${TIMED_EX.end ? '--:--' : 'بلا وقت'}</strong>
+    </div>
+    ${TIMED_EX.failSubmit ? `<div class="card card-y"><p>تعذّر التسليم — إجاباتك محفوظة محليًا.</p><button type="button" class="btn-p" onclick="submitTimedExamNow()">إعادة محاولة التسليم</button></div>` : ''}
+    <div class="card">
+      <h3 style="font-size:17px;margin-bottom:12px">${esc(it.q)}</h3>
+      ${qBody}
+      <div class="grid2" style="margin-top:14px">
+        <button type="button" class="btn-out" ${TIMED_EX.idx === 0 ? 'disabled' : ''} onclick="TIMED_EX.idx--;render()">السابق</button>
+        ${TIMED_EX.idx < TIMED_EX.ord.length - 1
+          ? `<button type="button" class="btn-p" onclick="TIMED_EX.idx++;render()">التالي</button>`
+          : `<button type="button" class="btn-gold" onclick="twoTap('subEx',this,submitTimedExamNow)">تسليم الامتحان</button>`}
+      </div>
+    </div>`;
+}
+function toggleTimedMulti(id, o) { const s = new Set(Array.isArray(TIMED_EX.a[id]) ? TIMED_EX.a[id] : []); if (s.has(o)) s.delete(o); else s.add(o); TIMED_EX.a[id] = [...s]; saveTimedDraft(); render(); }
+function toggleTimedOrd(id, o) { const a = Array.isArray(TIMED_EX.a[id]) ? TIMED_EX.a[id].slice() : []; const i = a.indexOf(o); if (i >= 0) a.splice(i, 1); else a.push(o); TIMED_EX.a[id] = a; saveTimedDraft(); render(); }
+async function resetMyPreviewExam(examId) {
+  const r = await api('resetPreviewAttempt', [TOK.t, examId]);
+  if (r && r.ok) {
+    delete BOOT.att[examId];
+    lsDel(`${APP_KEY}_ex_0_${examId}`); lsDel(`${APP_KEY}_exa_0_${examId}`); lsDel(`${APP_KEY}_exg_0_${examId}`);
+    TIMED_EX = null; toast('تم مسح محاولتك'); render();
+  }
+}
+
+function startMockExam() {
+  const bp = activeBlueprint();
+  const items = studyItems();
+  const sections = bp.sections.map(sec => {
+    const picked = [];
+    let actualMax = 0;
+    sec.parts.forEach(pt => {
+      const pool = items.filter(i => i.t === pt.type);
+      const chosen = wpick(pool, pt.count);
+      const m = pt.marks / Math.max(1, pt.count);
+      actualMax += chosen.length * m;
+      chosen.forEach(it => picked.push({ it, m }));
+    });
+    return { key: sec.key, title: sec.title, items: picked, max: r4(actualMax) };
+  });
+  MOCK_EX = { id: 'mk' + Date.now(), startedAt: Date.now(), sections, a: {}, done: false };
+  render();
+}
+
+function gradeMockExam() {
+  const secScores = {};
+  let total = 0, maxTotal = 0;
+  MOCK_EX.sections.forEach(sec => {
+    let sc = 0;
+    sec.items.forEach(({ it, m }) => {
+      const ans = MOCK_EX.a[it.id];
+      let r = 0;
+      if (it.t === 'tf') r = (ans === it.a) ? 1 : 0;
+      else if (it.t === 'multi') r = multiScore(it, new Set(ans || []));
+      else if (it.t === 'cmp') r = Number(ans || 0);
+      else if (it.t === 'dia') r = diaScore(it, ans);
+      else if (it.t === 'sc') r = (ans?.length || 0) / Math.max(1, it.pts.length);
+      sc += m * r;
+      grade(it, r, 'exam');
+    });
+    secScores[sec.key] = r4(sc);
+    total += secScores[sec.key];
+    maxTotal += sec.max;
+  });
+  total = r4(total);
+  const res = { id: MOCK_EX.id, ts: Date.now(), total, max: r4(maxTotal), sec: secScores, mins: Math.round((Date.now() - MOCK_EX.startedAt) / 60000) };
+  S.mocks.push(res); S.mq.push(res); saveLocal(); flush();
+  MOCK_EX.done = true; MOCK_EX.res = res;
+  render();
+}
+
+function renderMockExamRunner() {
+  if (MOCK_EX.done) {
+    const r = MOCK_EX.res;
+    return `<div class="card" style="text-align:center">
+      <h2>نتيجة الامتحان التجريبي</h2>
+      <div class="stat-v" style="font-size:34px;margin:10px 0">${r.total} / ${r.max}</div>
+      <button type="button" class="btn-p" onclick="MOCK_EX=null;render()">عودة</button>
+    </div>`;
+  }
+  return `<div class="card"><h2>امتحان تجريبي</h2><p class="mut">أجب عن الأقسام ثم اضغط تصحيح الامتحان</p></div>
+    ${MOCK_EX.sections.map(sec => `<div class="card"><h3 style="font-size:16px;color:var(--g);margin-bottom:8px">${esc(sec.title)} (${sec.max} درجة)</h3>
+      ${sec.items.map(({ it }, idx) => `<div style="padding:8px 0;border-bottom:1px solid var(--line)">
+        <div style="margin-bottom:6px"><strong>${idx + 1}.</strong> ${esc(it.q)}</div>
+        ${it.t === 'tf' ? `<div class="grid2"><button type="button" class="opt ${MOCK_EX.a[it.id] === true ? 'sel' : ''}" onclick="MOCK_EX.a['${it.id}']=true;render()">صح</button><button type="button" class="opt ${MOCK_EX.a[it.id] === false ? 'sel' : ''}" onclick="MOCK_EX.a['${it.id}']=false;render()">خطأ</button></div>`
+          : it.t === 'cmp' ? `<div class="grid3"><button type="button" class="opt ${MOCK_EX.a[it.id] === 1 ? 'sel' : ''}" onclick="MOCK_EX.a['${it.id}']=1;render()">عرفتها</button><button type="button" class="opt ${MOCK_EX.a[it.id] === 0.5 ? 'sel' : ''}" onclick="MOCK_EX.a['${it.id}']=0.5;render()">جزئيًا</button><button type="button" class="opt ${MOCK_EX.a[it.id] === 0 ? 'sel' : ''}" onclick="MOCK_EX.a['${it.id}']=0;render()">لم أعرف</button></div>`
+          : `<div class="mut">تقييم ذاتي عند التصحيح</div>`}
+      </div>`).join('')}
+    </div>`).join('')}
+    <button type="button" class="btn-p" style="width:100%" onclick="gradeMockExam()">تصحيح الامتحان</button>`;
+}
+
+/* ==================== STUDENT TAB 6: TEACHER MESSAGES (§11.3, V3.8) ==================== */
+async function loadStudentMessages() {
+  const r = await api('getMessages', [TOK.t]);
+  if (r && r.ok) { ST_MSGS = r.messages || []; render(); }
+}
+
+function renderStudentMessages() {
+  const roots = ST_MSGS.filter(m => m.from === 'T' && !m.replyTo);
+  const pins = roots.filter(m => m.kind === 'pin').sort((a, b) => b.ts - a.ts);
+  const regular = roots.filter(m => m.kind !== 'pin').sort((a, b) => b.ts - a.ts);
+  const byParent = {};
+  ST_MSGS.filter(m => m.replyTo).forEach(m => { if (!byParent[m.replyTo]) byParent[m.replyTo] = []; byParent[m.replyTo].push(m); });
+
+  const renderCard = m => {
+    const replies = (byParent[m.id] || []).sort((a, b) => a.ts - b.ts);
+    return `<div class="card ${m.kind === 'pin' ? 'card-y' : ''}">
+      <div class="row-sb" style="margin-bottom:6px">
+        <span class="chip ${m.kind === 'pin' ? 'chip-part' : 'chip-g'}">${m.kind === 'pin' ? ic('pin', 18) + ' توجيه مثبّت' : 'رسالة الأستاذ'}</span>
+        <span class="mut" style="font-size:12px">${relDays(m.ts)}</span>
+      </div>
+      <div>${linkify(m.text)}</div>
+      ${m.mediaId ? `<div data-media-id="${esc(m.mediaId)}"><div class="mut">جارٍ تحميل الصورة...</div></div>` : ''}
+      ${replies.length ? `<div style="margin-top:10px;padding-top:8px;border-top:1px solid var(--line)">
+        ${replies.map(r => `<div style="margin-bottom:6px;font-size:14px"><strong>${r.from === 'T' ? 'ردّ الأستاذ:' : 'ردّك:'}</strong> ${linkify(r.text)}</div>`).join('')}
+      </div>` : ''}
+      <div style="margin-top:10px">
+        <button type="button" class="btn-out" style="min-height:38px;padding:4px 12px" onclick="openReplyModal('${esc(m.id)}')">ردّ</button>
+      </div>
+    </div>`;
+  };
+  return (pins.length || regular.length) ? pins.map(renderCard).join('') + regular.map(renderCard).join('') : '<div class="card mut">لا توجد رسائل من الأستاذ بعد.</div>';
+}
+
+function openReplyModal(parentId) {
+  openModal('الرد على الأستاذ', `<form onsubmit="sendStudentReply(event,'${esc(parentId)}')">
+    <div class="field"><label>اكتب ردّك (بحد أقصى 500 حرف)</label><textarea id="stReplyTxt" maxlength="500" required></textarea></div>
+    <button type="submit" class="btn-p" style="width:100%">إرسال</button>
+  </form>`);
+}
+
+async function sendStudentReply(e, parentId) {
+  e.preventDefault();
+  const txt = document.getElementById('stReplyTxt').value.trim();
+  if (!txt) return;
+  const cid = 'c' + Date.now() + Math.random().toString(36).slice(2, 6);
+  const r = await api('postMessage', [TOK.t, { kind: 'reply', replyTo: parentId, text: txt, clientMsgId: cid }]);
+  if (!r || !r.ok) { toast(r?.msg || 'تعذّر الإرسال، حاول مرة أخرى'); return; }
+  ST_MSGS.push(r.message);
+  closeModal();
+  toast('تم إرسال ردك');
+  render();
+}
+
+/* ==================== STAFF / TEACHER DASHBOARD (§10, §16.3–16.9) ==================== */
+const canDo = action => {
+  const role = D?.role || TOK?.role || 'teacher';
+  if (role === 'owner') return true;
+  if (action === 'admin') return false;
+  if (role === 'general_supervisor') return action === 'read' || action === 'attendance' || action === 'message';
+  if (role === 'class_supervisor') return action === 'read' || action === 'attendance' || action === 'message' || action === 'student_edit';
+  if (role === 'teacher') return action === 'read' || action === 'attendance' || action === 'message' || action === 'exam_q';
+  if (role === 'assistant') return action === 'read' || action === 'attendance';
+  return false;
+};
+
+function cacheTeacherDashSanitized(dash) {
+  if (!dash || !dash.ok) return;
+  // T43 Privacy Guard: strip BOTH pin AND phone before saving to localStorage
+  const safe = {
+    ...dash,
+    students: (dash.students || []).map(s => {
+      const copy = { ...s };
+      delete copy.pin;
+      delete copy.phone;
+      return copy;
+    })
+  };
+  lsSet(APP_KEY + '_tdash_v3', safe);
+}
+
+function renderTeacherShell(bodyHtml) {
+  const sc = D?.scope || {};
+  const pill = (sc.className ? sc.className.replace(/^الفرقة\s+/, '') + ' — ' : '') + (sc.shortName || sc.subjectName || C.course.title);
+  const unread = D?.unreadReplies || 0;
+  const tabs = [
+    { id: 't-home', lbl: 'الرئيسية', icon: 'home' },
+    { id: 't-students', lbl: 'الطلاب', icon: 'users' },
+    { id: 't-exams', lbl: 'الامتحانات', icon: 'clip' },
+    { id: 't-msgs', lbl: 'الرسائل', icon: 'msg', badge: unread }
+  ];
+
+  return `
+  <header class="hdr">
+    <div class="hdr-r">
+      ${SUBVIEW
+        ? `<button type="button" class="hdr-btn" onclick="SUBVIEW=null;render()">${ic('back', 22)}<span>رجوع</span></button>`
+        : `<div class="brand-wrap"><img class="brand-logo" src="icons/icon-192.png" alt="" onerror="this.style.display='none'"><span class="brand">${esc(D?.course?.title || 'ابن مسعود')}</span></div>`}
+    </div>
+    <div class="hdr-c">
+      <button type="button" class="scope-pill" onclick="openScopePicker()"><span>${esc(pill)}</span>${ic('chev', 18)}</button>
+    </div>
+    <div class="hdr-l">
+      <button type="button" class="hdr-btn" aria-label="تحديث" onclick="refreshTeacherDashboard()">${ic('refresh', 22)}</button>
+      <button type="button" class="hdr-btn" aria-label="القائمة" onclick="openTeacherMenuModal()">${ic('user', 22)}</button>
+    </div>
+  </header>
+  <main class="main">${bodyHtml}</main>
+  <nav class="tabs tabs-4" aria-label="تنقل المعلم">
+    ${tabs.map(t => `<button type="button" class="tab ${T_TAB === t.id ? 'on' : ''}" data-tab="${t.id}" onclick="switchTeacherTab('${t.id}')">
+      <span class="tab-ic">${ic(t.icon, 22)}${t.badge ? `<span class="tbadge">${t.badge > 99 ? '99+' : t.badge}</span>` : ''}</span>
+      <span class="tab-lbl">${t.lbl}</span>
+    </button>`).join('')}
+  </nav>`;
+}
+
+function switchTeacherTab(id) {
+  if (T_TAB === id) {
+    // T42: tapping already-active tab resets subviews & filters and scrolls to top
+    SUBVIEW = null;
+    if (id === 't-students') { FILTER_ST = 'all'; SEARCH_ST = ''; }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  } else {
+    T_TAB = id;
+    SUBVIEW = null;
+  }
+  if (id === 't-msgs') loadTeacherMessages();
+  render();
+}
+
+function openScopePicker() {
+  const list = D?.assignments || [];
+  openModal('اختر الفرقة والمادة', `<div style="display:flex;flex-direction:column;gap:8px">
+    ${list.map(a => `<button type="button" class="${a.classId === SCOPE.classId && a.subjectId === SCOPE.subjectId ? 'btn-p' : 'btn-out'}" style="justify-content:space-between" onclick="selectStaffScope('${esc(a.classId)}','${esc(a.subjectId)}');closeModal()">
+      <span>${esc(a.className)} — ${esc(a.subjectName)}</span>
+      <span class="chip ${a.kind === 'تلاوة' ? 'chip-part' : 'chip-ok'}">${esc(a.kind)}</span>
+    </button>`).join('') || '<p class="mut">لا توجد مواد مسندة</p>'}
+  </div>`);
+}
+
+async function selectStaffScope(classId, subjectId) {
+  SCOPE = { classId, subjectId };
+  await refreshTeacherDashboard();
+}
+
+function openTeacherMenuModal() {
+  const guide = D?.guideUrl;
+  const dark = isDarkNow();
+  openModal('خيارات المعلم', `<div style="display:flex;flex-direction:column;gap:10px">
+    <div class="card card-soft" style="margin:0"><strong>${esc(D?.teacherName || TOK?.name || '')}</strong><div class="mut">الدور: ${esc(D?.role || TOK?.role || '')}</div></div>
+    <button type="button" class="btn-s" onclick="closeModalSilent();toggleTheme()">${ic(dark ? 'sun' : 'moon', 18)}<span>${dark ? 'التبديل للوضع النهاري' : 'التبديل للوضع الليلي'}</span></button>
+    <button type="button" class="btn-gold" onclick="closeModalSilent();enterPreviewMode()">${ic('eye', 18)}<span>تجربة كطالب</span></button>
+    ${canDo('admin') ? `<button type="button" class="btn-s" onclick="closeModalSilent();openOwnerAdminModal()">${ic('gear', 18)}<span>الإدارة (المعلمون والمواد والترقية)</span></button>` : ''}
+    ${(D?.pendingRequests?.length || 0) > 0 ? `<button type="button" class="btn-ok" onclick="closeModalSilent();openPendingRequestsModal()">${ic('users', 18)}<span>طلبات الانضمام الجديدة (${D.pendingRequests.length})</span></button>` : ''}
+    ${guide ? `<a class="btn-s" style="display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;border-radius:12px" href="${esc(guide)}" target="_blank" rel="noopener">${ic('help', 18)}<span>دليل الاستخدام</span></a>` : ''}
+    <button type="button" class="btn-no" onclick="closeModal();logout('تم تسجيل الخروج')">${ic('logout', 18)}<span>تسجيل الخروج</span></button>
+  </div>`);
+}
+
+/* ==================== TEACHER HOME (t-home) ==================== */
+function renderTeacherHome() {
+  const sts = (D?.students || []).filter(s => s.active);
+  const le = D?.latest;
+  const active7 = sts.filter(s => s.lastAct && (Date.now() - s.lastAct) <= 7 * 864e5).length;
+  const meanOv = sts.length ? Math.round(sts.reduce((a, s) => a + (s.overall || 0), 0) / sts.length) : 0;
+  const meanAtt = sts.length ? Math.round(sts.reduce((a, s) => a + (s.att || 0), 0) / sts.length) : 0;
+  const cntStatus = st => sts.filter(s => s.status === st).length;
+  const isTilawah = D?.scope?.kind === 'تلاوة';
+  const pendingReqs = D?.pendingRequests || [];
+  const absentAlert = sts.filter(s => (s.consecAbsent || 0) >= 2);
+
+  return `
+    ${pendingReqs.length ? `<div class="card card-y row-sb">
+      <div><strong>طلبات انضمام جديدة (${pendingReqs.length})</strong><div class="mut">طلاب أو معلمون في انتظار الموافقة والتفعيل</div></div>
+      <button type="button" class="btn-p" onclick="openPendingRequestsModal()">مراجعة الطلبات</button>
+    </div>` : ''}
+
+    ${absentAlert.length ? `<div class="card" style="border-color:var(--no)">
+      <div class="row-sb" style="margin-bottom:8px"><strong style="color:var(--no)">تنبيه الغياب المتكرر بدون عذر (${absentAlert.length})</strong><span class="chip chip-no">متابعة عاجلة</span></div>
+      ${absentAlert.slice(0, 5).map(s => `<div class="row-sb" style="padding:6px 0;border-bottom:1px solid var(--line)">
+        <span><strong>${s.seat} — ${esc(s.name)}</strong> <span class="mut">(${s.consecAbsent} حصص متتالية)</span></span>
+        ${waNum(s.phone) ? `<a class="btn-s" style="min-height:36px;padding:4px 10px;border-radius:10px" target="_blank" rel="noopener" href="${waLink(waNum(s.phone), buildWaText('remind', s))}">${ic('wa', 18)}</a>` : ''}
+      </div>`).join('')}
+    </div>` : ''}
+
+    ${!isTilawah ? (le ? `<div class="card">
+      <div class="row-sb" style="margin-bottom:8px">
+        <h2 style="font-size:16px">آخر امتحان: «${esc(le.title)}»</h2>
+        <span class="chip chip-g">${le.entered} / ${le.activeStudents}</span>
+      </div>
+      <div class="bar" style="margin-bottom:10px"><i style="width:${le.activeStudents ? Math.round((le.entered / le.activeStudents) * 100) : 0}%"></i></div>
+      <div class="grid3" style="margin-bottom:10px">
+        <div class="stat"><div class="stat-v">${le.submitted}</div><div class="stat-l">سلّم</div></div>
+        <div class="stat"><div class="stat-v">${le.startedNotSubmitted}</div><div class="stat-l">بدأ ولم يسلّم</div></div>
+        <div class="stat"><div class="stat-v">${le.avgPct != null ? le.avgPct + '%' : '—'}</div><div class="stat-l">المتوسط</div></div>
+      </div>
+      <div class="mut" style="font-size:12.5px;margin-bottom:10px">${le.dlTxt ? 'متاح حتى ' + esc(le.dlTxt) : 'بلا موعد إغلاق'}</div>
+      <div class="grid2">
+        ${canDo('message') ? `<button type="button" class="btn-s" onclick="openExamNotEnteredWa('${esc(le.id)}')">تذكير من لم يدخل</button>` : ''}
+        <button type="button" class="btn-out" onclick="T_TAB='t-exams';SUBVIEW={kind:'results',examId:'${esc(le.id)}'};render()">التفاصيل والنتائج</button>
+      </div>
+    </div>` : `<div class="card row-sb">
+      <div><strong>لم تنشئ امتحانًا بعد</strong><div class="mut">ابدأ بإنشاء امتحان مؤقت أو رصد درجات يدوية</div></div>
+      ${canDo('exam_q') ? `<button type="button" class="btn-p" onclick="T_TAB='t-exams';openExamBuilder()">أنشئ امتحانًا</button>` : ''}
+    </div>`) : ''}
+
+    <div class="grid3" style="margin-bottom:14px">
+      <div class="stat"><div class="stat-v">${sts.length}</div><div class="stat-l">الطلاب النشطون</div></div>
+      <div class="stat"><div class="stat-v">${meanAtt}%</div><div class="stat-l">متوسط الحضور</div></div>
+      <div class="stat"><div class="stat-v">${isTilawah ? active7 : meanOv + '%'}</div><div class="stat-l">${isTilawah ? 'دخول 7 أيام' : 'متوسط الإتقان'}</div></div>
+    </div>
+
+    <div class="card">
+      <h3 style="font-size:15px;margin-bottom:8px">حالة الطلاب</h3>
+      <div class="row">
+        <button type="button" class="chip-btn" onclick="openStudentsFiltered('active')">نشط (${cntStatus('active')})</button>
+        <button type="button" class="chip-btn" onclick="openStudentsFiltered('never')">لم يدخل أبدًا (${cntStatus('never')})</button>
+        <button type="button" class="chip-btn" onclick="openStudentsFiltered('nosolve')">دخل ولم يحل (${cntStatus('nosolve')})</button>
+        <button type="button" class="chip-btn" onclick="openStudentsFiltered('stale')">متوقف (${cntStatus('stale')})</button>
+      </div>
+    </div>
+
+    ${canDo('attendance') ? `<button type="button" class="btn-p" style="width:100%;margin-bottom:12px" onclick="openAttendanceModal()">${ic('check', 18)}<span>تسجيل حضور محاضرة اليوم</span></button>` : ''}
+
+    <div class="grid2" style="margin-bottom:14px">
+      ${canDo('student_edit') ? `<button type="button" class="btn-s" onclick="openAddStudentModal()">${ic('plus', 18)}<span>إضافة طالب</span></button>` : ''}
+      ${canDo('exam_q') ? `<button type="button" class="btn-s" onclick="openManualGradeModal()">${ic('edit', 18)}<span>رصد درجات يدوية</span></button>` : ''}
+      ${canDo('message') ? `<button type="button" class="btn-s" onclick="openWaComposer('custom',[],'group')">${ic('wa', 18)}<span>رسالة للمجموعة</span></button>` : ''}
+      ${canDo('exam_q') && !isTilawah ? `<button type="button" class="btn-s" onclick="openDripLessonsModal()">${ic('unlock', 18)}<span>الدروس والصوتيات</span></button>` : ''}
+      ${canDo('exam_q') && !isTilawah ? `<button type="button" class="btn-s" onclick="openTreeBuilderModal()">${ic('tree', 18)}<span>إضافة مشجّرة</span></button>` : ''}
+      ${canDo('admin') ? `<button type="button" class="btn-s" onclick="openOwnerAdminModal()">${ic('gear', 18)}<span>لوحة الإدارة</span></button>` : ''}
+    </div>`;
+}
+
+function openPendingRequestsModal() {
+  const list = D?.pendingRequests || [];
+  openModal(`طلبات الانضمام المعلّقة (${list.length})`, list.length ? list.map(req => `<div class="card card-soft" style="margin-bottom:10px">
+    <div class="row-sb" style="margin-bottom:6px">
+      <strong>${esc(req.name)}</strong>
+      <span class="chip ${req.kind === 'teacher' ? 'chip-part' : 'chip-g'}">${req.kind === 'teacher' ? 'معلم' : 'طالب'}</span>
+    </div>
+    <div class="mut" style="font-size:13px">الهاتف: ${esc(req.phone)} · الفرقة: ${esc(req.classId)}${req.subjectId ? ' · المادة: ' + esc(req.subjectId) : ''}</div>
+    ${req.note ? `<div class="mut" style="font-size:12.5px;margin-top:4px">ملاحظة: ${esc(req.note)}</div>` : ''}
+    <div class="grid2" style="margin-top:10px">
+      <button type="button" class="btn-ok" onclick="reviewReqNow('${esc(req.id)}','approve')">قبول وتفعيل</button>
+      <button type="button" class="btn-no" onclick="twoTap('rej_${req.id}',this,()=>reviewReqNow('${esc(req.id)}','reject'))">رفض</button>
+    </div>
+  </div>`).join('') : '<p class="mut" style="text-align:center">لا توجد طلبات معلّقة حاليًا.</p>');
+}
+
+async function reviewReqNow(id, action) {
+  const r = await api('reviewRegistration', [TOK.t, { id, action }]);
+  if (!r || !r.ok) { toast(r?.msg || 'تعذّرت العملية'); return; }
+  await refreshTeacherDashboard();
+  closeModalSilent();
+  if (action === 'approve' && r.student) {
+    const st = r.student;
+    openModal('تم قبول وتفعيل الطالب', `<div class="card card-soft" style="text-align:center">
+      <div style="font-size:22px;font-weight:700;color:var(--g)">رقم الجلوس: ${st.seat}</div>
+      <div style="font-size:20px;font-weight:700;margin-top:6px">الرقم السري: ${esc(st.pin)}</div>
+    </div>
+    <a class="btn-p" style="display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;border-radius:12px" target="_blank" rel="noopener" href="${waLink(waNum(st.phone), buildWaText('login', st))}">${ic('wa', 18)}<span>إرسال بيانات الدخول على واتساب</span></a>`);
+  } else if (action === 'approve' && r.teacher) {
+    const t = r.teacher;
+    const msg = `السلام عليكم أستاذ ${t.name}،\nتم تفعيل حسابك في ${C.course.title}.\nالكود: ${t.id}\nالرقم السري: ${t.pin}\nالرابط: ${getAppUrl()}`;
+    openModal('تم قبول وتفعيل المعلم', `<div class="card card-soft" style="text-align:center">
+      <div style="font-size:22px;font-weight:700;color:var(--g)">كود المعلم: ${esc(t.id)}</div>
+      <div style="font-size:20px;font-weight:700;margin-top:6px">الرقم السري: ${esc(t.pin)}</div>
+    </div>
+    <a class="btn-p" style="display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;border-radius:12px" target="_blank" rel="noopener" href="${waLink(waNum(t.phone), msg)}">${ic('wa', 18)}<span>إرسال بيانات المعلم على واتساب</span></a>`);
+  } else {
+    toast('تم رفض الطلب');
+  }
+}
+
+function openStudentsFiltered(st) {
+  FILTER_ST = st;
+  T_TAB = 't-students';
+  pushNavState({ tab: 't-students', filter: st });
+  render();
+}
+
+/* ==================== DRIP LESSONS, AUDIO & PDF MODAL (V3.5–V3.9+) ==================== */
+function openDripLessonsModal() {
+  const lessons = D?.lessons || [];
+  const html = `
+    <div class="row-sb" style="margin-bottom:12px">
+      <label class="row"><input type="checkbox" id="dripNotify" checked><span>إشعار الطلاب عند الفتح</span></label>
+      <button type="button" class="btn-p" style="min-height:40px;padding:6px 12px" onclick="openEditLessonModal()">${ic('plus', 18)}<span>إضافة درس</span></button>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:8px">
+      ${lessons.map(l => `<div class="row-sb" style="padding:8px 10px;border:1px solid var(--line);border-radius:12px">
+        <div style="flex:1;min-width:0">
+          <strong>${l.n}. ${esc(l.name)}</strong>
+          <div class="mut" style="font-size:12px">${l.audioUrl ? '🎧 صوتي ' : ''}${l.pdfUrl ? '📄 ملزمة' : ''}</div>
+        </div>
+        <div class="row" style="gap:6px">
+          <button type="button" class="btn-out" style="min-height:38px;padding:4px 8px" title="تعديل الصوت والملزمة" onclick="openEditLessonModal(${l.n})">${ic('edit', 18)}</button>
+          <button type="button" class="${l.unlocked ? 'btn-ok' : 'btn-out'}" style="min-height:38px;padding:4px 10px" onclick="toggleLessonDrip(${l.n},${!l.unlocked})">${l.unlocked ? 'مفتوح' : 'مغلق'}</button>
+          ${l.unlocked ? `<a class="btn-s" style="min-height:38px;padding:4px 10px;border-radius:10px;display:inline-flex;align-items:center" target="_blank" rel="noopener" href="${waShare(buildWaText('lessonOpen', {}, { n: l.n, title: l.name, courseName: D.scope.subjectName }))}">${ic('wa', 18)}</a>` : ''}
+        </div>
+      </div>`).join('')}
+    </div>`;
+  openModal('الدروس والصوتيات والمذكرات', html);
+}
+
+function openEditLessonModal(lessonN) {
+  const les = lessonN ? (D?.lessons || []).find(l => l.n === lessonN) : null;
+  openModal(les ? `تعديل الدرس ${les.n}` : 'إضافة درس جديد', `<form onsubmit="submitSaveLesson(event,${les ? les.n : 0})">
+    <div class="field"><label>اسم الدرس</label><input id="lesName" required maxlength="140" value="${esc(les?.name || '')}" placeholder="مثال: باب صفة الصلاة"></div>
+    <div class="field"><label>رابط الدرس الصوتي (Google Drive أو MP3 — اختياري)</label><input id="lesAudio" type="url" value="${esc(les?.audioUrl || '')}" placeholder="https://..."></div>
+    <div class="field"><label>رابط ملزمة / ملخص الدرس PDF (اختياري)</label><input id="lesPdf" type="url" value="${esc(les?.pdfUrl || '')}" placeholder="https://..."></div>
+    <label class="row" style="margin-bottom:12px"><input type="checkbox" id="lesOpen" ${!les || les.unlocked ? 'checked' : ''}><span>مفتوح للطلاب الآن</span></label>
+    <button type="submit" class="btn-p" style="width:100%">حفظ الدرس</button>
+  </form>`);
+}
+
+async function submitSaveLesson(e, lessonN) {
+  e.preventDefault();
+  const r = await api('saveLesson', [TOK.t, {
+    classId: SCOPE.classId, subjectId: SCOPE.subjectId,
+    lessonN: lessonN || undefined,
+    name: document.getElementById('lesName').value.trim(),
+    audioUrl: document.getElementById('lesAudio').value.trim(),
+    pdfUrl: document.getElementById('lesPdf').value.trim(),
+    unlocked: document.getElementById('lesOpen').checked
+  }]);
+  if (!r || !r.ok) { toast(r?.msg || 'تعذّر حفظ الدرس'); return; }
+  toast('تم حفظ الدرس بنجاح');
+  closeModal();
+  await refreshTeacherDashboard();
+}
+
+/* ==================== PLAIN-TEXT MIND MAP BUILDER ==================== */
+function openTreeBuilderModal() {
+  const lessons = D?.lessons || [];
+  openModal('إضافة مشجّرة (تشجير) بنص عادي', `<form onsubmit="submitSaveTree(event)">
+    <div class="field"><label>عنوان المشجّرة</label><input id="trTitle" required maxlength="120" placeholder="مثال: أحكام المياه"></div>
+    <div class="field"><label>الدرس المرتبط (للقفل التلقائي مع الدرس — اختياري)</label><select id="trLes"><option value="">عامة (مفتوحة دائمًا)</option>${lessons.map(l => `<option value="${l.n}">${l.n}. ${esc(l.name)}</option>`).join('')}</select></div>
+    <div class="field"><label>عناصر المشجّرة (ابدأ كل فرع بـ # واكتب النقاط تحته)</label><textarea id="trRaw" style="min-height:150px" required placeholder="# الماء الطهور\nطاهر في نفسه مطهّر لغيره\nمثل ماء المطر والبحر\n# الماء النجس\nتغيّر بالنجاسة لونه أو طعمه أو ريحه" oninput="previewTreeBuilder()"></textarea></div>
+    <div id="trPrev" class="card card-soft" style="margin-bottom:12px"><span class="mut">معاينة المشجّرة ستظهر هنا...</span></div>
+    <button type="submit" class="btn-p" style="width:100%">حفظ المشجّرة</button>
+  </form>`);
+}
+function previewTreeBuilder() {
+  const t = document.getElementById('trTitle')?.value?.trim() || 'معاينة';
+  const raw = document.getElementById('trRaw')?.value || '';
+  const el = document.getElementById('trPrev');
+  if (el) el.innerHTML = renderTreeNode(parseTreeText(t, raw));
+}
+async function submitSaveTree(e) {
+  e.preventDefault();
+  const title = document.getElementById('trTitle').value.trim();
+  const lessonN = document.getElementById('trLes').value;
+  const raw = document.getElementById('trRaw').value;
+  const tree = parseTreeText(title, raw);
+  const r = await api('saveTree', [TOK.t, { classId: SCOPE.classId, subjectId: SCOPE.subjectId, lessonN: lessonN ? Number(lessonN) : undefined, title, tree }]);
+  if (!r || !r.ok) { toast(r?.msg || 'تعذّر حفظ المشجّرة'); return; }
+  C.trees[r.id] = { ...tree, subj: SCOPE.subjectId, ...(lessonN ? { l: Number(lessonN) } : {}) };
+  toast('تم حفظ المشجّرة بنجاح');
+  closeModal();
+}
+
+async function toggleLessonDrip(n, unlocked) {
+  const notify = !!document.getElementById('dripNotify')?.checked;
+  const r = await api('setLessonUnlocked', [TOK.t, { classId: SCOPE.classId, subjectId: SCOPE.subjectId, lessonN: n, unlocked, notify }]);
+  if (!r || !r.ok) { toast(r?.msg || 'تعذّر التحديث'); return; }
+  const les = (D.lessons || []).find(l => l.n === n);
+  if (les) les.unlocked = unlocked;
+  toast(unlocked ? `تم فتح الدرس ${n}` : `تم إغلاق الدرس ${n}`);
+  closeModalSilent();
+  openDripLessonsModal();
+}
+
+/* ==================== 3-STATE ATTENDANCE & RECITATION MODAL (V3.6/V3.9, T43, T48, T53) ==================== */
+let ATT_DRAFT = {};
+function openAttendanceModal() {
+  const sts = (D?.students || []).filter(s => s.active);
+  const isTilawah = D?.scope?.kind === 'تلاوة';
+  ATT_DRAFT = {};
+  sts.forEach(s => { ATT_DRAFT[s.seat] = { st: 'p', p: '', g: '' }; });
+  const renderRows = () => sts.map(s => {
+    const a = ATT_DRAFT[s.seat];
+    return `<div style="padding:8px 0;border-bottom:1px solid var(--line)">
+      <div class="row-sb">
+        <div><strong>${s.seat} — ${esc(s.name)}</strong><div class="mut" style="font-size:12px">الحضور: ${s.att}%</div></div>
+        <div class="att-toggle">
+          <button type="button" class="${a.st === 'p' ? 'on-p' : ''}" onclick="setAttState(${s.seat},'p')">حاضر</button>
+          <button type="button" class="${a.st === 'e' ? 'on-e' : ''}" onclick="setAttState(${s.seat},'e')">بعذر</button>
+          <button type="button" class="${a.st === 'a' ? 'on-a' : ''}" onclick="setAttState(${s.seat},'a')">غائب</button>
+        </div>
+      </div>
+      ${isTilawah ? `<div class="grid2" style="margin-top:6px">
+        <input type="text" placeholder="المقدار (مثال: الملك ١-١٥)" value="${esc(a.p)}" oninput="ATT_DRAFT[${s.seat}].p=this.value">
+        <select onchange="ATT_DRAFT[${s.seat}].g=this.value">
+          <option value="">التقييم</option>
+          <option value="ممتاز" ${a.g === 'ممتاز' ? 'selected' : ''}>ممتاز</option>
+          <option value="جيد جدًا" ${a.g === 'جيد جدًا' ? 'selected' : ''}>جيد جدًا</option>
+          <option value="يُعاد" ${a.g === 'يُعاد' ? 'selected' : ''}>يُعاد</option>
+        </select>
+      </div>` : ''}
+    </div>`;
+  }).join('');
+
+  const html = `
+    <div class="field"><label>التاريخ</label><input id="attDate" type="date" value="${todayIso()}"></div>
+    <div class="field"><label>ملاحظة الجلسة (اختياري)</label><input id="attNote" type="text" maxlength="200"></div>
+    <div class="row-sb" style="margin-bottom:10px">
+      <strong id="attCounter">الحاضرون: ${sts.length} من ${sts.length}</strong>
+      <div class="row"><button type="button" class="chip-btn" onclick="setAllAtt('p')">الكل حاضر</button><button type="button" class="chip-btn" onclick="setAllAtt('a')">إلغاء الكل</button></div>
+    </div>
+    <div id="attList" style="max-height:46vh;overflow-y:auto;margin-bottom:12px">${renderRows()}</div>
+    <button type="button" class="btn-p" style="width:100%" onclick="submitAttendanceOptimistic()">حفظ الحضور</button>`;
+  openModal('تسجيل حضور المحاضرة', html);
+}
+
+function setAttState(seat, st) {
+  if (ATT_DRAFT[seat]) ATT_DRAFT[seat].st = st;
+  const listEl = document.getElementById('attList');
+  if (!listEl) return;
+  const sts = (D?.students || []).filter(s => s.active);
+  const pCnt = Object.values(ATT_DRAFT).filter(x => x.st === 'p').length;
+  const cEl = document.getElementById('attCounter');
+  if (cEl) cEl.textContent = `الحاضرون: ${pCnt} من ${sts.length}`;
+  // Re-render toggle buttons cleanly
+  openModalRefreshAtt(sts);
+}
+function setAllAtt(st) {
+  Object.keys(ATT_DRAFT).forEach(k => { ATT_DRAFT[k].st = st; });
+  setAttState(Object.keys(ATT_DRAFT)[0], st);
+}
+function openModalRefreshAtt(sts) {
+  const listEl = document.getElementById('attList');
+  if (!listEl) return;
+  const isTilawah = D?.scope?.kind === 'تلاوة';
+  listEl.innerHTML = sts.map(s => {
+    const a = ATT_DRAFT[s.seat];
+    return `<div style="padding:8px 0;border-bottom:1px solid var(--line)">
+      <div class="row-sb">
+        <div><strong>${s.seat} — ${esc(s.name)}</strong><div class="mut" style="font-size:12px">الحضور: ${s.att}%</div></div>
+        <div class="att-toggle">
+          <button type="button" class="${a.st === 'p' ? 'on-p' : ''}" onclick="setAttState(${s.seat},'p')">حاضر</button>
+          <button type="button" class="${a.st === 'e' ? 'on-e' : ''}" onclick="setAttState(${s.seat},'e')">بعذر</button>
+          <button type="button" class="${a.st === 'a' ? 'on-a' : ''}" onclick="setAttState(${s.seat},'a')">غائب</button>
+        </div>
+      </div>
+      ${isTilawah ? `<div class="grid2" style="margin-top:6px">
+        <input type="text" placeholder="المقدار" value="${esc(a.p)}" oninput="ATT_DRAFT[${s.seat}].p=this.value">
+        <select onchange="ATT_DRAFT[${s.seat}].g=this.value">
+          <option value="">التقييم</option>
+          <option value="ممتاز" ${a.g === 'ممتاز' ? 'selected' : ''}>ممتاز</option>
+          <option value="جيد جدًا" ${a.g === 'جيد جدًا' ? 'selected' : ''}>جيد جدًا</option>
+          <option value="يُعاد" ${a.g === 'يُعاد' ? 'selected' : ''}>يُعاد</option>
+        </select>
+      </div>` : ''}
+    </div>`;
+  }).join('');
+}
+
+async function submitAttendanceOptimistic() {
+  const date = document.getElementById('attDate')?.value || todayIso();
+  const note = document.getElementById('attNote')?.value?.trim() || '';
+  const seats = [], excused = [], recitation = {};
+  Object.entries(ATT_DRAFT).forEach(([seat, v]) => {
+    if (v.st === 'p') seats.push(Number(seat));
+    else if (v.st === 'e') excused.push(Number(seat));
+    if (v.p || v.g) recitation[seat] = { p: v.p, g: v.g };
+  });
+
+  // Optimistic UI with safe rollback (T43)
+  const prevSnapshot = JSON.stringify(D.students);
+  closeModal();
+  toast('جارٍ حفظ الحضور...');
+  try {
+    const r = await api('saveAttendance', [TOK.t, { date, classId: SCOPE.classId, subjectId: SCOPE.subjectId, seats, excused, note, recitation }]);
+    if (!r || !r.ok) throw new Error(r?.msg || 'فشل حفظ الحضور');
+    toast(`تم حفظ حضور ${r.count} طالبًا`);
+    await refreshTeacherDashboard();
+  } catch (err) {
+    D.students = JSON.parse(prevSnapshot);
+    render();
+    toast(err.message || 'تعذّر حفظ الحضور — تم التراجع');
+  }
+}
+
+/* ==================== TEACHER STUDENTS TAB (t-students, V3.8 Student Files) ==================== */
+let searchDebounce = null;
+function renderTeacherStudents() {
+  const statusLabels = { all: 'الكل', active: 'نشط', never: 'لم يدخل', nosolve: 'دخل ولم يحل', stale: 'متوقف', nophone: 'بلا هاتف', inactive: 'موقوف' };
+  const q = nd(SEARCH_ST).toLowerCase();
+  let list = (D?.students || []).filter(s => {
+    if (FILTER_ST === 'inactive') return !s.active;
+    if (!s.active && FILTER_ST !== 'all') return false;
+    if (FILTER_ST === 'nophone') return !waNum(s.phone);
+    if (FILTER_ST !== 'all' && s.status !== FILTER_ST) return false;
+    if (q && !String(s.seat).includes(q) && !s.name.toLowerCase().includes(q)) return false;
+    return true;
+  });
+  if (SORT_ST === 'name') list.sort((a, b) => a.name.localeCompare(b.name, 'ar'));
+  else if (SORT_ST === 'overall') list.sort((a, b) => b.overall - a.overall);
+  else if (SORT_ST === 'lastAct') list.sort((a, b) => b.lastAct - a.lastAct);
+  else list.sort((a, b) => a.seat - b.seat);
+
+  return `
+    ${FILTER_ST !== 'all' ? `<button type="button" class="filter-pill" onclick="FILTER_ST='all';render()"><span>التصفية: ${statusLabels[FILTER_ST]}</span>${ic('close', 18)}</button>` : ''}
+    <div class="card">
+      <div class="row" style="margin-bottom:10px">
+        <input type="search" placeholder="بحث بالاسم أو رقم الجلوس..." value="${esc(SEARCH_ST)}" style="flex:1;min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg)" oninput="clearTimeout(searchDebounce);searchDebounce=setTimeout(()=>{SEARCH_ST=this.value;render();},120)">
+        <select style="min-height:44px;padding:8px;border:1px solid var(--line);border-radius:12px;background:var(--bg)" onchange="SORT_ST=this.value;render()">
+          <option value="seat" ${SORT_ST === 'seat' ? 'selected' : ''}>رقم الجلوس</option>
+          <option value="name" ${SORT_ST === 'name' ? 'selected' : ''}>الاسم</option>
+          <option value="overall" ${SORT_ST === 'overall' ? 'selected' : ''}>الإتقان ↓</option>
+          <option value="lastAct" ${SORT_ST === 'lastAct' ? 'selected' : ''}>آخر نشاط</option>
+        </select>
+      </div>
+      <div class="row" style="margin-bottom:10px">
+        ${Object.entries(statusLabels).map(([k, l]) => `<button type="button" class="chip-btn ${FILTER_ST === k ? 'on' : ''}" onclick="FILTER_ST='${k}';render()">${l}</button>`).join('')}
+      </div>
+      <div class="grid2">
+        ${canDo('student_edit') ? `<button type="button" class="btn-p" onclick="openAddStudentModal()">إضافة طالب</button><button type="button" class="btn-s" onclick="openBulkAddModal()">إضافة مجموعة</button>` : ''}
+        <button type="button" class="btn-out" onclick="exportStudentsCsv()">${ic('download', 18)}<span>تصدير Excel (CSV)</span></button>
+        ${canDo('message') ? `<button type="button" class="btn-s" onclick="openWaComposer('remind',D.students.filter(x=>x.active).map(x=>x.seat),'individual')">${ic('wa', 18)}<span>طابور تذكير واتساب</span></button>` : ''}
+      </div>
+    </div>
+    ${list.map(s => `<div class="card" style="cursor:pointer" onclick="openStudentSheet(${s.seat})">
+      <div class="row-sb">
+        <div><strong>${s.seat} — ${esc(s.name)}</strong><div class="mut" style="font-size:12.5px">الإتقان: ${s.overall}% · الحضور: ${s.att}% · ${relDays(s.lastAct)}</div></div>
+        <span class="chip ${s.status === 'active' ? 'chip-ok' : s.status === 'stale' ? 'chip-part' : 'chip-no'}">${statusLabels[s.status] || s.status}</span>
+      </div>
+    </div>`).join('') || '<div class="card mut">لا يوجد طلاب مطابقون.</div>'}`;
+}
+
+function openStudentSheet(seat) {
+  const s = (D?.students || []).find(x => x.seat === seat);
+  if (!s) return;
+  const files = (D?.studentFiles || []).filter(f => f.seat === seat);
+  const grades = (D?.manualGrades || []).filter(g => g.scores && g.scores[String(seat)]);
+  const waOk = !!waNum(s.phone);
+
+  const html = `
+    <div class="grid3" style="margin-bottom:12px">
+      <div class="stat"><div class="stat-v">${s.overall}%</div><div class="stat-l">الإتقان</div></div>
+      <div class="stat"><div class="stat-v">${s.att}%</div><div class="stat-l">حضور المادة</div></div>
+      <div class="stat"><div class="stat-v">${s.attOverall}%</div><div class="stat-l">الحضور الكلي</div></div>
+    </div>
+    <div class="card card-soft">
+      <div><strong>الهاتف:</strong> ${esc(s.phone || 'غير مسجل')}</div>
+      ${s.pin ? `<div class="row-sb" style="margin-top:6px"><span><strong>الرقم السري:</strong> <span id="pinMask">••••</span></span><button type="button" class="chip-btn" onclick="document.getElementById('pinMask').textContent='${esc(s.pin)}'">إظهار</button></div>` : ''}
+    </div>
+    ${grades.length ? `<div class="card card-soft"><strong>الدرجات اليدوية:</strong>${grades.map(g => {
+      const sc = g.scores[String(seat)];
+      return `<div class="row-sb" style="margin-top:6px"><span>${esc(g.kind)}: ${esc(g.title)}</span><strong>${sc.s} / ${g.max}</strong></div>`;
+    }).join('')}</div>` : ''}
+    <div class="card card-soft">
+      <div class="row-sb" style="margin-bottom:8px">
+        <strong>مرفقات وصور الطالب (${files.length})</strong>
+        ${canDo('exam_q') ? `<label class="btn-s" style="min-height:38px;padding:4px 10px;border-radius:10px;cursor:pointer;display:inline-flex;align-items:center;gap:6px">${ic('img', 18)}<span>رفع صورة امتحان</span><input type="file" accept="image/*" style="display:none" onchange="uploadStudentFileNow(${seat},this)"></label>` : ''}
+      </div>
+      ${files.map(f => `<div style="margin-bottom:10px">
+        <div class="row-sb"><span class="mut">${esc(f.caption || 'ورقة امتحان')}</span>${canDo('exam_q') ? `<button type="button" class="btn-no" style="min-height:36px;padding:2px 8px" onclick="twoTap('delm_${f.id}',this,()=>deleteMediaNow('${esc(f.id)}',${seat}))">حذف</button>` : ''}</div>
+        <div data-media-id="${esc(f.id)}"><div class="mut">جارٍ تحميل الصورة...</div></div>
+      </div>`).join('') || '<div class="mut">لا توجد صور مرفوعة لهذا الطالب.</div>'}
+    </div>
+    <div class="grid2" style="margin-top:10px">
+      <button type="button" class="btn-s" onclick="closeModalSilent();openPrintableTranscript(D.students.find(x=>x.seat===${seat}))">${ic('print', 18)}<span>كشف الدرجات PDF</span></button>
+      ${canDo('message') && waOk ? `<a class="btn-s" style="display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;border-radius:12px" target="_blank" rel="noopener" href="${waLink(waNum(s.phone), buildWaText('remind', s))}">تذكير واتساب</a>` : ''}
+      ${canDo('message') && waOk ? `<a class="btn-s" style="display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;border-radius:12px" target="_blank" rel="noopener" href="${waLink(waNum(s.phone), buildWaText('result', s))}">تقرير واتساب</a>` : ''}
+      ${canDo('student_edit') ? `<button type="button" class="btn-out" onclick="twoTap('rpin_${seat}',this,()=>regenStudentPin(${seat}))">رقم سري جديد</button>` : ''}
+      ${canDo('student_edit') ? `<button type="button" class="${s.active ? 'btn-no' : 'btn-ok'}" onclick="toggleStudentActive(${seat},${!s.active})">${s.active ? 'إيقاف الحساب' : 'تفعيل الحساب'}</button>` : ''}
+    </div>`;
+  openModal(`${s.seat} — ${s.name}`, html, { onMount: el => hydrateMediaThumbs(el) });
+}
+
+function exportStudentsCsv() {
+  const rows = [['رقم الجلوس', 'الاسم', 'الهاتف', 'الحالة', 'نسبة الحضور %', 'الحضور الكلي %', 'الإتقان %', 'غياب متتالي بدون عذر']];
+  (D?.students || []).forEach(s => {
+    rows.push([s.seat, s.name, s.phone || '', s.status, s.att, s.attOverall, s.overall, s.consecAbsent || 0]);
+  });
+  const csv = '\uFEFF' + rows.map(r => r.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\n');
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `ibn-masoud-${SCOPE.classId}-${SCOPE.subjectId}-${todayIso()}.csv`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+  toast('تم تصدير ملف Excel بنجاح');
+}
+
+async function uploadStudentFileNow(seat, input) {
+  const file = input.files && input.files[0];
+  if (!file) return;
+  toast('جارٍ ضغط ورفع الصورة...');
+  try {
+    const comp = await compressImageFile(file);
+    const r = await api('uploadMedia', [TOK.t, { kind: 'student_file', classId: SCOPE.classId, subjectId: SCOPE.subjectId, seat, caption: 'ورقة امتحان ' + todayIso(), mime: comp.mime, b64: comp.b64 }]);
+    if (!r || !r.ok) { toast(r?.msg || 'تعذّر رفع الصورة'); return; }
+    D.studentFiles.push(r.media);
+    toast('تم رفع الصورة بنجاح');
+    closeModal();
+    openStudentSheet(seat);
+  } catch { toast('تعذّر قراءة الصورة'); }
+}
+
+async function deleteMediaNow(mediaId, seat) {
+  const r = await api('deleteMedia', [TOK.t, mediaId]);
+  if (!r || !r.ok) { toast(r?.msg || 'تعذّر الحذف'); return; }
+  D.studentFiles = (D.studentFiles || []).filter(f => f.id !== mediaId);
+  toast('تم حذف الصورة');
+  closeModal();
+  if (seat) openStudentSheet(seat);
+}
+
+async function regenStudentPin(seat) {
+  const r = await api('updateStudent', [TOK.t, seat, { regenPin: true }]);
+  if (!r || !r.ok) { toast(r?.msg || 'تعذّر التحديث'); return; }
+  toast('الرقم السري الجديد: ' + r.student.pin);
+  await refreshTeacherDashboard();
+  closeModal();
+}
+
+async function toggleStudentActive(seat, active) {
+  const r = await api('updateStudent', [TOK.t, seat, { active }]);
+  if (!r || !r.ok) { toast(r?.msg || 'تعذّر التحديث'); return; }
+  toast(active ? 'تم تفعيل الطالب' : 'تم إيقاف الطالب');
+  closeModal();
+  await refreshTeacherDashboard();
+}
+
+function openAddStudentModal() {
+  openModal('إضافة طالب جديد', `<form onsubmit="submitAddStudent(event)">
+    <div class="field"><label>الاسم الكامل (ثنائي على الأقل)</label><input id="asName" required></div>
+    <div class="field"><label>رقم الهاتف المصري</label><input id="asPhone" type="tel" placeholder="01xxxxxxxxx" required></div>
+    <div id="asErr" class="err-txt" style="margin-bottom:8px"></div>
+    <button id="asBtn" type="submit" class="btn-p" style="width:100%">حفظ وإصدار بيانات الدخول</button>
+  </form>`);
+}
+
+async function submitAddStudent(e) {
+  e.preventDefault();
+  const name = document.getElementById('asName').value.trim();
+  const phone = nd(document.getElementById('asPhone').value);
+  const err = document.getElementById('asErr');
+  err.textContent = '';
+  if (name.split(/\s+/).length < 2) { err.textContent = 'اكتب الاسم ثنائيًا على الأقل'; return; }
+  if (!phoneOk(phone)) { err.textContent = 'رقم الهاتف غير صحيح'; return; }
+  const btn = document.getElementById('asBtn'); btn.disabled = true;
+  const r = await api('addStudent', [TOK.t, { name, phone, classId: SCOPE.classId }]);
+  btn.disabled = false;
+  if (!r || !r.ok) { err.textContent = r?.msg || 'تعذّرت الإضافة'; return; }
+  const st = r.student;
+  closeModalSilent();
+  openModal('تمت إضافة الطالب', `<div class="card card-soft" style="text-align:center">
+    <div style="font-size:24px;font-weight:700;color:var(--g)">رقم الجلوس: ${st.seat}</div>
+    <div style="font-size:22px;font-weight:700;margin-top:6px">الرقم السري: ${esc(st.pin)}</div>
+  </div>
+  <a class="btn-p" style="display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;border-radius:12px" target="_blank" rel="noopener" href="${waLink(waNum(st.phone), buildWaText('login', st))}">إرسال بيانات الدخول على واتساب</a>`);
+  refreshTeacherDashboard();
+}
+
+function openBulkAddModal() {
+  openModal('إضافة مجموعة طلاب', `<div class="field"><label>طالب في كل سطر (الاسم، رقم الهاتف)</label><textarea id="bulkTxt" placeholder="أحمد محمد علي, 010xxxxxxxx"></textarea></div>
+    <button type="button" class="btn-p" style="width:100%" onclick="submitBulkAdd()">إضافة الطلاب</button>`);
+}
+
+async function submitBulkAdd() {
+  const lines = (document.getElementById('bulkTxt').value || '').split('\n').map(l => l.trim()).filter(Boolean);
+  const list = lines.map(l => {
+    const m = l.match(/^(.+?)[,،\t]\s*(.+)$/) || l.match(/^(.+?)\s+([+0-9٠-٩۰-۹\s-]{10,})$/);
+    return m ? { name: m[1].trim(), phone: m[2].trim(), classId: SCOPE.classId } : { name: l, phone: '', classId: SCOPE.classId };
+  });
+  const r = await api('addStudents', [TOK.t, list, SCOPE.classId]);
+  if (!r || !r.ok) { toast(r?.msg || 'تعذّرت الإضافة'); return; }
+  toast(`تمت إضافة ${r.added.length} طالبًا (تخطي ${r.skipped.length})`);
+  closeModal();
+  refreshTeacherDashboard();
+}
+
+/* ==================== TEACHER EXAMS & MANUAL GRADING (t-exams, V3.7 T50) ==================== */
+function renderTeacherExams() {
+  if (SUBVIEW?.kind === 'results') {
+    const ex = (D?.exams || []).find(e => e.id === SUBVIEW.examId);
+    const rows = (D?.results || []).filter(r => r.id === SUBVIEW.examId && !r.preview && r.seat !== 0);
+    const prevRow = (D?.results || []).find(r => r.id === SUBVIEW.examId && (r.preview || r.seat === 0));
+    const stMap = Object.fromEntries((D?.students || []).map(s => [s.seat, s]));
+    return `<div class="card">
+      <h2 style="font-size:18px;margin-bottom:10px">نتائج: ${esc(ex?.title || '')}</h2>
+      <div class="tbl-wrap"><table><thead><tr><th>الجلوس</th><th>الاسم</th><th>الحالة</th><th>الدرجة</th><th>%</th></tr></thead><tbody>
+        ${rows.map(r => `<tr><td>${r.seat}</td><td>${esc(stMap[r.seat]?.name || '')}</td><td>${r.status === 'done' ? (r.late ? 'متأخر' : 'سلّم') : 'بدأ'}</td><td>${r.score}/${r.max}</td><td>${r.pct}%</td></tr>`).join('') || '<tr><td colspan="5" class="mut">لا توجد نتائج بعد</td></tr>'}
+      </tbody></table></div>
+      ${prevRow ? `<div class="card card-soft" style="margin-top:12px"><div class="row-sb"><span>تجربة الأستاذ: ${prevRow.score}/${prevRow.max} (${prevRow.pct}%)</span><button type="button" class="btn-no" style="min-height:36px" onclick="twoTap('rprev',this,()=>resetTeacherPreview('${esc(ex.id)}'))">مسح محاولتي</button></div></div>` : ''}
+    </div>`;
+  }
+
+  const exams = D?.exams || [];
+  const grades = D?.manualGrades || [];
+  return `
+    ${canDo('exam_q') ? `<div class="grid2" style="margin-bottom:14px">
+      <button type="button" class="btn-p" onclick="openExamBuilder()">امتحان إلكتروني جديد</button>
+      <button type="button" class="btn-s" onclick="openManualGradeModal()">رصد درجات يدوية</button>
+    </div>` : ''}
+
+    <div class="card">
+      <h2 style="font-size:17px;margin-bottom:10px">الامتحانات المؤقتة (${exams.length})</h2>
+      ${exams.map(ex => `<div style="padding:10px 0;border-bottom:1px solid var(--line)">
+        <div class="row-sb">
+          <div><strong>${esc(ex.title)}</strong><div class="mut" style="font-size:12.5px">${ex.ids.length} سؤالًا · ${ex.dur ? ex.dur + ' د' : 'بلا وقت'} · ${ex.active ? 'مفعّل' : 'مغلق'}</div></div>
+          <div class="row">
+            <button type="button" class="btn-out" style="min-height:38px;padding:4px 10px" onclick="SUBVIEW={kind:'results',examId:'${esc(ex.id)}'};pushNavState({view:'results'});render()">النتائج</button>
+            ${canDo('exam_q') ? `<button type="button" class="btn-no" style="min-height:38px;padding:4px 10px" onclick="twoTap('dex_${ex.id}',this,()=>deleteExamNow('${esc(ex.id)}'))">حذف</button>` : ''}
+          </div>
+        </div>
+      </div>`).join('') || '<p class="mut">لا توجد امتحانات بعد.</p>'}
+    </div>
+
+    <div class="card">
+      <h2 style="font-size:17px;margin-bottom:10px">الدرجات اليدوية (تحريري / شفوي / عملي)</h2>
+      ${grades.map(g => {
+        const cnt = Object.keys(g.scores || {}).length;
+        return `<div style="padding:10px 0;border-bottom:1px solid var(--line)">
+          <div class="row-sb">
+            <div><span class="chip chip-part">${esc(g.kind)}</span> <strong>${esc(g.title)}</strong><div class="mut" style="font-size:12px">${esc(g.date)} · من ${g.max} · رُصد لـ ${cnt} طالبًا</div></div>
+            <div class="row">
+              ${canDo('exam_q') ? `<button type="button" class="btn-out" style="min-height:38px;padding:4px 10px" onclick="openManualGradeModal('${esc(g.id)}')">تعديل</button>` : ''}
+              ${canDo('exam_q') ? `<button type="button" class="btn-no" style="min-height:38px;padding:4px 10px" onclick="twoTap('dmg_${g.id}',this,()=>deleteManualGradeNow('${esc(g.id)}'))">حذف</button>` : ''}
+            </div>
+          </div>
+        </div>`;
+      }).join('') || '<p class="mut">لم تُرصد درجات يدوية بعد.</p>'}
+    </div>`;
+}
+
+async function deleteExamNow(id) {
+  const r = await api('deleteExam', [TOK.t, id]);
+  if (r && r.ok) { toast('تم حذف الامتحان'); refreshTeacherDashboard(); }
+  else toast(r?.msg || 'تعذّر الحذف');
+}
+
+async function resetTeacherPreview(id) {
+  const r = await api('resetPreviewAttempt', [TOK.t, id]);
+  if (r && r.ok) { toast('تم مسح محاولة الأستاذ'); refreshTeacherDashboard(); }
+}
+
+function openManualGradeModal(editId) {
+  const existing = editId ? (D?.manualGrades || []).find(g => g.id === editId) : null;
+  const sts = (D?.students || []).filter(s => s.active);
+  const html = `<form onsubmit="submitManualGrade(event,'${esc(editId || '')}')">
+    <div class="grid2">
+      <div class="field"><label>النوع</label><select id="mgKind"><option value="تحريري" ${existing?.kind === 'تحريري' ? 'selected' : ''}>تحريري</option><option value="شفوي" ${existing?.kind === 'شفوي' ? 'selected' : ''}>شفوي</option><option value="تطبيق عملي" ${existing?.kind === 'تطبيق عملي' ? 'selected' : ''}>تطبيق عملي</option></select></div>
+      <div class="field"><label>الدرجة العظمى</label><input id="mgMax" type="text" inputmode="decimal" value="${existing?.max || 20}" required></div>
+    </div>
+    <div class="field"><label>العنوان</label><input id="mgTitle" maxlength="80" value="${esc(existing?.title || '')}" placeholder="مثال: اختبار الشهر الأول" required></div>
+    <div class="field"><label>التاريخ</label><input id="mgDate" type="date" value="${esc(existing?.date || todayIso())}"></div>
+    <div style="max-height:38vh;overflow-y:auto;margin-bottom:10px">
+      ${sts.map(s => {
+        const prev = existing?.scores?.[String(s.seat)];
+        return `<div class="row-sb" style="padding:6px 0;border-bottom:1px solid var(--line)">
+          <span style="flex:1">${s.seat} — ${esc(s.name)}</span>
+          <input data-mg-seat="${s.seat}" type="text" inputmode="decimal" placeholder="الدرجة" value="${prev ? prev.s : ''}" style="width:82px;min-height:38px;padding:4px 8px;border:1px solid var(--line);border-radius:10px;background:var(--bg)">
+          <input data-mg-note="${s.seat}" type="text" placeholder="ملاحظة" maxlength="120" value="${esc(prev?.n || '')}" style="width:120px;min-height:38px;padding:4px 8px;border:1px solid var(--line);border-radius:10px;background:var(--bg)">
+        </div>`;
+      }).join('')}
+    </div>
+    <label class="row" style="margin-bottom:10px"><input type="checkbox" id="mgNotify" checked><span>إشعار الطلاب برصد الدرجات</span></label>
+    <button type="submit" class="btn-p" style="width:100%">حفظ الدرجات</button>
+  </form>`;
+  openModal(existing ? 'تعديل درجات يدوية' : 'رصد درجات يدوية', html);
+}
+
+async function submitManualGrade(e, editId) {
+  e.preventDefault();
+  const scores = {};
+  document.querySelectorAll('[data-mg-seat]').forEach(inp => {
+    const seat = inp.dataset.mgSeat;
+    const v = nd(inp.value);
+    if (v !== '') {
+      const noteEl = document.querySelector(`[data-mg-note="${seat}"]`);
+      scores[seat] = { s: v, n: noteEl ? noteEl.value.trim() : '' };
+    }
+  });
+  const payload = {
+    id: editId || undefined,
+    date: document.getElementById('mgDate').value || todayIso(),
+    classId: SCOPE.classId,
+    subjectId: SCOPE.subjectId,
+    kind: document.getElementById('mgKind').value,
+    title: document.getElementById('mgTitle').value.trim(),
+    max: Number(nd(document.getElementById('mgMax').value)),
+    scores,
+    notify: document.getElementById('mgNotify').checked
+  };
+  const r = await api('saveManualGrade', [TOK.t, payload]);
+  if (!r || !r.ok) { toast(r?.msg || 'تعذّر حفظ الدرجات'); return; }
+  toast('تم حفظ الدرجات اليدوية بنجاح');
+  closeModal();
+  refreshTeacherDashboard();
+}
+
+async function deleteManualGradeNow(id) {
+  const r = await api('deleteManualGrade', [TOK.t, id]);
+  if (r && r.ok) { toast('تم حذف التقييم'); refreshTeacherDashboard(); }
+  else toast(r?.msg || 'تعذّر الحذف');
+}
+
+/* ==================== FULL 3-TAB EXAM BUILDER (§10.3: Auto Draw + Bank Pick/Edit + Write New Question) ==================== */
+let EXB = null;
+function openExamBuilder() {
+  const eligible = (C.items || []).filter(i => ['tf', 'mcq', 'multi', 'ord', 'dia'].includes(i.t) && (!i.subj || i.subj === SCOPE.subjectId));
+  EXB = {
+    tab: 'draw',
+    title: '', dur: 30, show: 'now', dl: '',
+    ids: wpick(eligible.filter(i => !i.xo), 10).map(x => x.id),
+    search: ''
+  };
+  renderExamBuilderModal();
+}
+
+function renderExamBuilderModal() {
+  const eligible = (C.items || []).filter(i => ['tf', 'mcq', 'multi', 'ord', 'dia'].includes(i.t) && (!i.subj || i.subj === SCOPE.subjectId));
+  const lessons = D?.lessons || [];
+  let tabBody = '';
+  if (EXB.tab === 'draw') {
+    tabBody = `<div class="grid2" style="margin-bottom:10px">
+      <div class="field"><label>صح وخطأ</label><input id="drTf" type="number" min="0" max="50" value="5"></div>
+      <div class="field"><label>اختيار</label><input id="drMcq" type="number" min="0" max="50" value="5"></div>
+      <div class="field"><label>أكمل</label><input id="drMulti" type="number" min="0" max="50" value="2"></div>
+      <div class="field"><label>ترتيب</label><input id="drOrd" type="number" min="0" max="20" value="1"></div>
+    </div>
+    <button type="button" class="btn-s" style="width:100%;margin-bottom:10px" onclick="runAutoDraw()">اسحب أسئلة تلقائيًا وأضفها للقائمة</button>`;
+  } else if (EXB.tab === 'bank') {
+    const q = (EXB.search || '').trim();
+    const filtered = eligible.filter(i => !q || i.q.includes(q) || i.id.includes(q)).slice(0, 35);
+    tabBody = `<input type="search" placeholder="ابحث في بنك الأسئلة..." value="${esc(EXB.search)}" style="width:100%;min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg);margin-bottom:8px" oninput="EXB.search=this.value;renderExamBuilderModal()">
+      <div style="max-height:34vh;overflow-y:auto;margin-bottom:10px">
+        ${filtered.map(it => {
+          const picked = EXB.ids.includes(it.id);
+          return `<div style="padding:8px 0;border-bottom:1px solid var(--line)">
+            <div class="row-sb">
+              <label class="row" style="flex:1;cursor:pointer"><input type="checkbox" ${picked ? 'checked' : ''} onchange="toggleExbItem('${esc(it.id)}')"><span>${esc(it.q.slice(0, 90))}</span></label>
+              <button type="button" class="btn-no" style="min-height:34px;padding:2px 8px;font-size:12px" onclick="twoTap('disq_${it.id}',this,()=>disableBankItemNow('${esc(it.id)}'))">تعطيل</button>
+            </div>
+          </div>`;
+        }).join('') || '<div class="mut">لا توجد أسئلة مطابقة</div>'}
+      </div>`;
+  } else {
+    tabBody = `<div class="card card-soft">
+      <div class="grid2">
+        <div class="field"><label>الدرس</label><select id="nqLes">${lessons.map(l => `<option value="${l.n}">${l.n}. ${esc(l.name)}</option>`).join('') || '<option value="1">1</option>'}</select></div>
+        <div class="field"><label>النوع</label><select id="nqType"><option value="mcq">اختيار من متعدد</option><option value="tf">صح وخطأ</option><option value="multi">أكمل (متعدد)</option><option value="ord">ترتيب</option></select></div>
+      </div>
+      <div class="field"><label>نص السؤال</label><input id="nqQ" placeholder="اكتب السؤال هنا"></div>
+      <div class="field"><label>الإجابة الصحيحة (لـ صح وخطأ اكتب: صح أو خطأ؛ وللترتيب/أكمل افصل بـ |)</label><input id="nqA" placeholder="الإجابة الصحيحة"></div>
+      <div class="field"><label>التصويب (عندما تكون صح وخطأ = خطأ)</label><input id="nqC" placeholder="اختياري"></div>
+      <div class="field"><label>البدائل الخاطئة (افصل بينها بـ |)</label><input id="nqD" placeholder="بديل خاطئ ١ | بديل خاطئ ٢"></div>
+      <div class="field"><label>الشرح (اختياري)</label><input id="nqE"></div>
+      <label class="row" style="margin-bottom:10px"><input type="checkbox" id="nqRev"><span>أضفه إلى بنك المراجعة أيضًا (اتركه فارغًا لسؤال امتحان سري)</span></label>
+      <button type="button" class="btn-s" style="width:100%" onclick="saveNewQuestionToExam()">حفظ السؤال وإضافته للامتحان</button>
+    </div>`;
+  }
+
+  const html = `
+    <div class="field"><label>عنوان الامتحان</label><input id="exTitle" maxlength="80" value="${esc(EXB.title)}" oninput="EXB.title=this.value" placeholder="مثال: اختبار الأسبوع الأول"></div>
+    <div class="grid2">
+      <div class="field"><label>المدة بالدقائق (0 = بلا وقت)</label><input id="exDur" type="number" min="0" max="300" value="${EXB.dur}" oninput="EXB.dur=Number(this.value)"></div>
+      <div class="field"><label>عرض التصحيح</label><select id="exShow" onchange="EXB.show=this.value"><option value="now" ${EXB.show === 'now' ? 'selected' : ''}>فور التسليم</option><option value="after" ${EXB.show === 'after' ? 'selected' : ''}>بعد الموعد</option></select></div>
+    </div>
+    <div class="field"><label>متاح حتى (اختياري)</label><input id="exDl" type="datetime-local" value="${esc(EXB.dl)}" oninput="EXB.dl=this.value"></div>
+    <div class="grid3" style="margin-bottom:10px">
+      <button type="button" class="${EXB.tab === 'draw' ? 'btn-p' : 'btn-out'}" style="min-height:40px;font-size:13px" onclick="EXB.tab='draw';renderExamBuilderModal()">سحب تلقائي</button>
+      <button type="button" class="${EXB.tab === 'bank' ? 'btn-p' : 'btn-out'}" style="min-height:40px;font-size:13px" onclick="EXB.tab='bank';renderExamBuilderModal()">من البنك</button>
+      <button type="button" class="${EXB.tab === 'write' ? 'btn-p' : 'btn-out'}" style="min-height:40px;font-size:13px" onclick="EXB.tab='write';renderExamBuilderModal()">سؤال جديد</button>
+    </div>
+    ${tabBody}
+    <div class="mut" style="margin-bottom:8px">الأسئلة المختارة حاليًا: <strong>${EXB.ids.length} سؤالًا</strong></div>
+    <button type="button" class="btn-p" style="width:100%" onclick="submitNewExam()">حفظ ونشر الامتحان (${EXB.ids.length})</button>`;
+  if (MODAL_STACK.length && MODAL_STACK[MODAL_STACK.length - 1].title === 'إنشاء امتحان مؤقت') {
+    MODAL_STACK[MODAL_STACK.length - 1].bodyHtml = html;
+    renderModals();
+  } else {
+    openModal('إنشاء امتحان مؤقت', html);
+  }
+}
+
+function runAutoDraw() {
+  const eligible = (C.items || []).filter(i => !i.xo && (!i.subj || i.subj === SCOPE.subjectId) && !EXB.ids.includes(i.id));
+  const counts = { tf: Number(document.getElementById('drTf')?.value || 0), mcq: Number(document.getElementById('drMcq')?.value || 0), multi: Number(document.getElementById('drMulti')?.value || 0), ord: Number(document.getElementById('drOrd')?.value || 0) };
+  Object.entries(counts).forEach(([t, n]) => {
+    if (n > 0) wpick(eligible.filter(i => i.t === t), n).forEach(x => EXB.ids.push(x.id));
+  });
+  EXB.ids = [...new Set(EXB.ids)].slice(0, 100);
+  toast(`أصبح عدد الأسئلة ${EXB.ids.length}`);
+  renderExamBuilderModal();
+}
+function toggleExbItem(id) {
+  const idx = EXB.ids.indexOf(id);
+  if (idx >= 0) EXB.ids.splice(idx, 1); else EXB.ids.push(id);
+  renderExamBuilderModal();
+}
+async function disableBankItemNow(id) {
+  const r = await api('updateQuestion', [TOK.t, id, { active: false, classId: SCOPE.classId, subjectId: SCOPE.subjectId }]);
+  if (!r || !r.ok) { toast(r?.msg || 'تعذّر التعطيل'); return; }
+  C.items = (C.items || []).filter(x => x.id !== id);
+  EXB.ids = EXB.ids.filter(x => x !== id);
+  toast('تم تعطيل السؤال');
+  renderExamBuilderModal();
+}
+async function saveNewQuestionToExam() {
+  const t = document.getElementById('nqType').value;
+  const l = Number(document.getElementById('nqLes').value || 1);
+  const q = document.getElementById('nqQ').value.trim();
+  const aRaw = document.getElementById('nqA').value.trim();
+  const c = document.getElementById('nqC').value.trim();
+  const d = document.getElementById('nqD').value.split('|').map(x => x.trim()).filter(Boolean);
+  const e = document.getElementById('nqE').value.trim();
+  const review = document.getElementById('nqRev').checked;
+  let a = aRaw;
+  if (t === 'tf') a = (aRaw === 'صح' || aRaw === 'true');
+  else if (t === 'multi' || t === 'ord') a = aRaw.split('|').map(x => x.trim()).filter(Boolean);
+  const r = await api('saveQuestion', [TOK.t, { l, t, q, a, c, d, e, review, classId: SCOPE.classId, subjectId: SCOPE.subjectId }]);
+  if (!r || !r.ok) { toast(r?.msg || 'تحقق من حقول السؤال'); return; }
+  if (r.item) C.items.push(r.item);
+  EXB.ids.push(r.item.id);
+  toast('تم حفظ السؤال وإضافته للامتحان');
+  EXB.tab = 'draw';
+  renderExamBuilderModal();
+}
+async function submitNewExam() {
+  const title = (EXB.title || '').trim();
+  if (!title) { toast('اكتب عنوان الامتحان أولًا'); return; }
+  if (!EXB.ids.length) { toast('اختر سؤالًا واحدًا على الأقل'); return; }
+  const dl = EXB.dl ? new Date(EXB.dl).getTime() : 0;
+  const dlTxt = dl ? fmtDateAr(dl) : '';
+  const r = await api('saveExam', [TOK.t, { title, ids: EXB.ids, dur: EXB.dur || 0, dl, dlTxt, show: EXB.show, active: true, classId: SCOPE.classId, subjectId: SCOPE.subjectId }]);
+  if (!r || !r.ok) { toast(r?.msg || 'تعذّر حفظ الامتحان'); return; }
+  toast('تم حفظ ونشر الامتحان');
+  closeModal();
+  refreshTeacherDashboard();
+}
+
+/* ==================== TEACHER MESSAGES (t-msgs, V3.8 msg_img) ==================== */
+let PENDING_MSG_MEDIA = null;
+async function loadTeacherMessages() {
+  const r = await api('getMessages', [TOK.t, 'all', SCOPE]);
+  if (r && r.ok) { T_MSGS = r.messages || []; render(); }
+}
+
+function renderTeacherMessages() {
+  const roots = T_MSGS.filter(m => m.from === 'T' && !m.replyTo).sort((a, b) => b.ts - a.ts);
+  const repliesByParent = {};
+  T_MSGS.filter(m => m.replyTo).forEach(m => { if (!repliesByParent[m.replyTo]) repliesByParent[m.replyTo] = []; repliesByParent[m.replyTo].push(m); });
+
+  return `
+    ${canDo('message') ? `<div class="card">
+      <h2 style="font-size:17px;margin-bottom:10px">إرسال رسالة أو توجيه مثبّت</h2>
+      <form onsubmit="sendTeacherMsg(event)">
+        <div class="field"><label>النص (بحد أقصى 1000 حرف)</label><textarea id="tmTxt" maxlength="1000" required></textarea></div>
+        <div class="grid2" style="margin-bottom:10px">
+          <select id="tmKind" style="min-height:44px;padding:8px;border:1px solid var(--line);border-radius:12px;background:var(--bg)">
+            <option value="msg">رسالة للطلاب</option>
+            <option value="pin">توجيه مثبّت</option>
+          </select>
+          <label class="btn-s" style="min-height:44px;border-radius:12px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px">${ic('img', 18)}<span>${PENDING_MSG_MEDIA ? 'تم إرفاق صورة' : 'إرفاق صورة'}</span><input type="file" accept="image/*" style="display:none" onchange="attachMsgImage(this)"></label>
+        </div>
+        <button type="submit" class="btn-p" style="width:100%">إرسال</button>
+      </form>
+    </div>` : ''}
+
+    ${roots.map(m => {
+      const reps = (repliesByParent[m.id] || []).sort((a, b) => a.ts - b.ts);
+      return `<div class="card ${m.kind === 'pin' ? 'card-y' : ''}">
+        <div class="row-sb" style="margin-bottom:6px">
+          <span class="chip ${m.kind === 'pin' ? 'chip-part' : 'chip-g'}">${m.kind === 'pin' ? 'توجيه مثبّت' : 'رسالة'}</span>
+          <div class="row"><span class="mut" style="font-size:12px">${relDays(m.ts)}</span>${canDo('message') ? `<button type="button" class="btn-out" style="min-height:36px;padding:2px 8px" onclick="hideMsgNow('${esc(m.id)}')">إخفاء</button>` : ''}</div>
+        </div>
+        <div>${linkify(m.text)}</div>
+        ${m.mediaId ? `<div data-media-id="${esc(m.mediaId)}"><div class="mut">جارٍ تحميل الصورة...</div></div>` : ''}
+        ${reps.length ? `<div style="margin-top:10px;padding-top:8px;border-top:1px solid var(--line)">
+          ${reps.map(r => `<div style="margin-bottom:6px;font-size:14px"><strong>${r.from === 'T' ? 'ردّك:' : (r.preview ? 'الأستاذ (تجربة):' : 'طالب ' + r.from + ':')}</strong> ${linkify(r.text)} ${!r.readByTeacher && r.kind === 'reply' ? '<span class="chip chip-no">جديد</span>' : ''}</div>`).join('')}
+        </div>` : ''}
+      </div>`;
+    }).join('') || '<div class="card mut">لا توجد رسائل في هذا النطاق بعد.</div>'}`;
+}
+
+async function attachMsgImage(input) {
+  const file = input.files && input.files[0];
+  if (!file) return;
+  toast('جارٍ ضغط ورفع الصورة...');
+  try {
+    const comp = await compressImageFile(file);
+    const r = await api('uploadMedia', [TOK.t, { kind: 'msg_img', classId: SCOPE.classId, subjectId: SCOPE.subjectId, mime: comp.mime, b64: comp.b64 }]);
+    if (!r || !r.ok) { toast(r?.msg || 'تعذّر رفع الصورة'); return; }
+    PENDING_MSG_MEDIA = r.media.id;
+    toast('تم إرفاق الصورة بالرسالة');
+    render();
+  } catch { toast('تعذّر قراءة الصورة'); }
+}
+
+async function sendTeacherMsg(e) {
+  e.preventDefault();
+  const text = document.getElementById('tmTxt').value.trim();
+  const kind = document.getElementById('tmKind').value;
+  if (!text) return;
+  const r = await api('postMessage', [TOK.t, { to: 'all', classId: SCOPE.classId, subjectId: SCOPE.subjectId, kind, text, mediaId: PENDING_MSG_MEDIA || undefined, clientMsgId: 'c' + Date.now() }]);
+  if (!r || !r.ok) { toast(r?.msg || 'تعذّر الإرسال'); return; }
+  PENDING_MSG_MEDIA = null;
+  toast('تم إرسال الرسالة');
+  await loadTeacherMessages();
+}
+
+async function hideMsgNow(id) {
+  const r = await api('hideMessage', [TOK.t, id]);
+  if (r && r.ok) { T_MSGS = T_MSGS.filter(m => m.id !== id); toast('تم إخفاء الرسالة'); render(); }
+}
+
+/* ==================== TWO-MODE WHATSAPP COMPOSER WITH SEQUENTIAL QUEUE (§10.4) ==================== */
+let WA_STATE = null;
+function openExamNotEnteredWa(examId) {
+  const ex = (D?.exams || []).find(e => e.id === examId);
+  if (!ex) return;
+  const entered = new Set((D?.results || []).filter(r => r.id === examId && !r.preview).map(r => r.seat));
+  const recips = (D?.students || []).filter(s => s.active && !entered.has(s.seat)).map(s => s.seat);
+  openWaComposer('notice', recips, 'individual', { title: ex.title, n: ex.ids.length, dur: ex.dur, dl: ex.dlTxt });
+}
+
+function openWaComposer(tplKey, seats = [], mode = 'group', ctx = {}) {
+  const allActive = (D?.students || []).filter(s => s.active);
+  const validSeats = (seats.length ? seats : allActive.map(s => s.seat)).filter(seat => waNum(allActive.find(s => s.seat === seat)?.phone));
+  const noPhone = allActive.filter(s => !waNum(s.phone));
+  WA_STATE = {
+    tplKey, mode, ctx,
+    seats: validSeats,
+    noPhone,
+    idx: 0,
+    groupText: fillVars('السلام عليكم يا شباب،\nتذكير بمراجعة {course_name} على التطبيق، وتكفيكم ربع ساعة يوميًا.\nالرابط: {URL}\n\n{SIGN}', {}, ctx),
+    customText: 'السلام عليكم يا {الاسم}،\n',
+    inAppAlso: true
+  };
+  renderWaComposerModal();
+}
+
+function renderWaComposerModal() {
+  const stMap = Object.fromEntries((D?.students || []).map(s => [s.seat, s]));
+  let body = '';
+  if (WA_STATE.mode === 'individual') {
+    const total = WA_STATE.seats.length;
+    const curSeat = WA_STATE.seats[WA_STATE.idx];
+    const curStu = stMap[curSeat];
+    const msg = curStu ? buildWaText(WA_STATE.tplKey, curStu, { ...WA_STATE.ctx, customText: WA_STATE.customText }) : '';
+    body = `
+      ${WA_STATE.tplKey === 'custom' ? `<div class="field"><label>النص (يدعم {الاسم} {رقم_الجلوس} {الرابط})</label><textarea oninput="WA_STATE.customText=this.value;renderWaComposerModal()">${esc(WA_STATE.customText)}</textarea></div>` : ''}
+      ${total ? (curStu ? `
+        <div class="card card-soft">
+          <div class="row-sb" style="margin-bottom:6px"><strong>الطالب ${WA_STATE.idx + 1} من ${total}: ${curStu.seat} — ${esc(curStu.name)}</strong></div>
+          <div style="white-space:pre-wrap;font-size:13.5px">${esc(msg)}</div>
+        </div>
+        <a class="btn-p" style="display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;border-radius:12px;margin-bottom:8px" target="_blank" rel="noopener" href="${waLink(waNum(curStu.phone), msg)}" onclick="advanceWaQueue(${curStu.seat})">${ic('wa', 18)}<span>افتح واتساب للطالب (${WA_STATE.idx + 1} من ${total})</span></a>
+      ` : `<div class="card card-soft" style="text-align:center"><strong>تم فتح واتساب لجميع الطلاب (${total})</strong><button type="button" class="btn-out" style="margin-top:8px" onclick="WA_STATE.idx=0;renderWaComposerModal()">إعادة من البداية</button></div>`) : '<p class="mut">لا يوجد طلاب بأرقام هواتف صالحة.</p>'}
+      ${WA_STATE.noPhone.length ? `<div class="mut" style="font-size:12.5px">بلا رقم صالح (${WA_STATE.noPhone.length}): ${WA_STATE.noPhone.map(x => esc(x.name)).join('، ')}</div>` : ''}`;
+  } else {
+    const hasVar = /\{(الاسم|first|الاسم_الكامل|رقم_الجلوس|seat|pin)\}/.test(WA_STATE.groupText);
+    body = `
+      <div class="field"><label>رسالة موحدة للمجموعة</label><textarea id="waTxt" oninput="WA_STATE.groupText=this.value;renderWaComposerModal()">${esc(WA_STATE.groupText)}</textarea></div>
+      ${hasVar ? '<div class="err-txt" style="margin-bottom:8px">احذف المتغيرات الخاصة بكل طالب</div>' : ''}
+      <label class="row" style="margin-bottom:10px"><input type="checkbox" ${WA_STATE.inAppAlso ? 'checked' : ''} onchange="WA_STATE.inAppAlso=this.checked"><span>أرسلها أيضًا داخل التطبيق</span></label>
+      <a class="btn-p" style="display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;border-radius:12px;${hasVar ? 'pointer-events:none;opacity:.5' : ''}" target="_blank" rel="noopener" href="${waShare(WA_STATE.groupText)}" onclick="sendGroupCopyInApp()">${ic('wa', 18)}<span>مشاركة على واتساب</span></a>`;
+  }
+
+  const html = `
+    <div class="grid2" style="margin-bottom:12px">
+      <button type="button" class="${WA_STATE.mode === 'individual' ? 'btn-p' : 'btn-out'}" style="min-height:40px" onclick="WA_STATE.mode='individual';renderWaComposerModal()">لكل طالب على حدة</button>
+      <button type="button" class="${WA_STATE.mode === 'group' ? 'btn-p' : 'btn-out'}" style="min-height:40px" onclick="WA_STATE.mode='group';renderWaComposerModal()">رسالة موحدة للمجموعة</button>
+    </div>${body}`;
+  if (MODAL_STACK.length && MODAL_STACK[MODAL_STACK.length - 1].title === 'مؤلّف رسائل واتساب') {
+    MODAL_STACK[MODAL_STACK.length - 1].bodyHtml = html;
+    renderModals();
+  } else {
+    openModal('مؤلّف رسائل واتساب', html);
+  }
+}
+
+function advanceWaQueue(seat) {
+  const dk = APP_KEY + '_wa_' + todayIso();
+  const opened = lsGet(dk) || {};
+  opened[seat] = [...new Set([...(opened[seat] || []), WA_STATE.tplKey])];
+  lsSet(dk, opened);
+  WA_STATE.idx++;
+  lsSet(APP_KEY + '_waq', { key: WA_STATE.tplKey, seats: WA_STATE.seats, i: WA_STATE.idx });
+  setTimeout(() => renderWaComposerModal(), 200);
+}
+function sendGroupCopyInApp() {
+  if (WA_STATE?.inAppAlso && WA_STATE.groupText.trim()) {
+    api('postMessage', [TOK.t, { to: 'all', classId: SCOPE.classId, subjectId: SCOPE.subjectId, kind: 'msg', text: WA_STATE.groupText.trim(), clientMsgId: 'wg' + Date.now() }]).catch(() => {});
+  }
+}
+
+/* ==================== FULL 5-TAB OWNER ADMIN DRAWER (§16.3, §16.4, Academy Complete) ==================== */
+let ADM_TAB = 'req';
+function openOwnerAdminModal(tab) {
+  if (tab) ADM_TAB = tab;
+  const adm = D?.admin || { classes: [], subjects: [], teachers: [], settings: {} };
+  const reqs = D?.pendingRequests || [];
+  let body = '';
+
+  if (ADM_TAB === 'req') {
+    body = reqs.length ? reqs.map(req => `<div class="card card-soft" style="margin-bottom:8px">
+      <div class="row-sb"><strong>${esc(req.name)}</strong><span class="chip">${req.kind === 'teacher' ? 'معلم' : 'طالب'}</span></div>
+      <div class="mut" style="font-size:12.5px">${esc(req.phone)} · ${esc(req.classId)}</div>
+      <div class="grid2" style="margin-top:8px"><button type="button" class="btn-ok" onclick="reviewReqNow('${esc(req.id)}','approve')">قبول</button><button type="button" class="btn-no" onclick="reviewReqNow('${esc(req.id)}','reject')">رفض</button></div>
+    </div>`).join('') : '<p class="mut">لا توجد طلبات انضمام معلّقة.</p>';
+  } else if (ADM_TAB === 'tch') {
+    body = `<form class="card card-soft" onsubmit="submitSaveTeacher(event)">
+      <h4 style="margin-bottom:8px">إضافة / تعديل معلم أو مشرف</h4>
+      <div class="grid2">
+        <div class="field"><label>الكود</label><input id="atId" required placeholder="مثال: T05"></div>
+        <div class="field"><label>الدور</label><select id="atRole"><option value="teacher">معلم مادة</option><option value="class_supervisor">مشرف فرقة</option><option value="general_supervisor">مشرف عام</option><option value="assistant">مساعد</option><option value="owner">مالك</option></select></div>
+      </div>
+      <div class="field"><label>الاسم</label><input id="atName" required placeholder="الاسم الكامل"></div>
+      <div class="grid2">
+        <div class="field"><label>رقم الهاتف</label><input id="atPhone" type="tel" placeholder="01xxxxxxxxx"></div>
+        <div class="field"><label>الرقم السري (6–8 أرقام)</label><input id="atPin" type="tel" required placeholder="654321"></div>
+      </div>
+      <button type="submit" class="btn-p" style="width:100%">حفظ المعلم</button>
+    </form>
+    ${adm.teachers.map(t => `<div class="row-sb" style="padding:8px 0;border-bottom:1px solid var(--line)">
+      <div><strong>${esc(t.id)} — ${esc(t.name)}</strong><div class="mut" style="font-size:12px">${esc(t.role)} · ${esc(t.phone || 'بلا هاتف')}</div></div>
+      <button type="button" class="${t.active ? 'btn-ok' : 'btn-out'}" style="min-height:36px;padding:4px 10px" onclick="toggleTeacherActive('${esc(t.id)}','${esc(t.role)}',${!t.active})">${t.active ? 'مفعّل' : 'موقوف'}</button>
+    </div>`).join('')}`;
+  } else if (ADM_TAB === 'subj') {
+    body = `<form class="card card-soft" onsubmit="submitNewSubject(event)">
+      <h4 style="margin-bottom:8px">إضافة مادة جديدة</h4>
+      <div class="grid2">
+        <div class="field"><label>رمز المادة</label><input id="asbId" required placeholder="مثال: prep_seerah"></div>
+        <div class="field"><label>الفرقة</label><select id="asbCls">${adm.classes.map(c => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('')}</select></div>
+      </div>
+      <div class="grid2">
+        <div class="field"><label>اسم المادة</label><input id="asbName" required placeholder="السيرة النبوية"></div>
+        <div class="field"><label>الاسم المختصر</label><input id="asbShort" required placeholder="السيرة"></div>
+      </div>
+      <div class="grid2">
+        <div class="field"><label>النوع</label><select id="asbKind"><option value="علمي">علمي</option><option value="تلاوة">تلاوة</option></select></div>
+        <div class="field"><label>الفصل الدراسي</label><input id="asbTerm" value="1"></div>
+      </div>
+      <div class="field"><label>رابط كتاب المادة PDF (اختياري)</label><input id="asbBook" type="url" placeholder="https://..."></div>
+      <button type="submit" class="btn-p" style="width:100%">إضافة المادة</button>
+    </form>
+    <h4 style="margin:10px 0 6px">تبديل الترم / تفعيل المواد</h4>
+    ${adm.subjects.map(s => `<div class="row-sb" style="padding:6px 0;border-bottom:1px solid var(--line)">
+      <span>${esc(s.name)} (ترم ${esc(s.term)})</span>
+      <button type="button" class="${s.active ? 'btn-ok' : 'btn-out'}" style="min-height:36px;padding:4px 10px" onclick="toggleSubjectActive('${esc(s.id)}',${!s.active})">${s.active ? 'مفعّلة' : 'موقوفة'}</button>
+    </div>`).join('')}`;
+  } else if (ADM_TAB === 'assign') {
+    body = `<form class="card card-soft" onsubmit="submitSaveAssignment(event)">
+      <h4 style="margin-bottom:8px">إسناد مادة لمعلم أو مشرف</h4>
+      <div class="field"><label>المعلم / المشرف</label><select id="asnTch">${adm.teachers.map(t => `<option value="${esc(t.id)}">${esc(t.id)} — ${esc(t.name)}</option>`).join('')}</select></div>
+      <div class="grid2">
+        <div class="field"><label>الفرقة</label><select id="asnCls">${adm.classes.map(c => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('')}</select></div>
+        <div class="field"><label>المادة (* لكل مواد الفرقة)</label><select id="asnSubj"><option value="*">* كل مواد الفرقة</option>${adm.subjects.map(s => `<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('')}</select></div>
+      </div>
+      <button type="submit" class="btn-p" style="width:100%">حفظ الإسناد</button>
+    </form>`;
+  } else {
+    const stg = adm.settings || {};
+    body = `<form class="card card-soft" onsubmit="submitOwnerSettings(event)">
+      <h4 style="margin-bottom:8px">إعدادات الأكاديمية</h4>
+      <div class="field"><label>رقم واتساب الإدارة (لتأكيد التسجيل واستعادة الرقم السري)</label><input id="stgAdminWa" type="tel" value="${esc(stg.admin_wa_phone || '')}" placeholder="01xxxxxxxxx"></div>
+      <div class="field"><label>رابط جروب واتساب العام</label><input id="stgWaGrp" type="url" value="${esc(stg.wa_group_url || '')}" placeholder="https://chat.whatsapp.com/..."></div>
+      <label class="row" style="margin-bottom:10px"><input type="checkbox" id="stgLb" ${stg.show_leaderboard ? 'checked' : ''}><span>تفعيل لوحة الشرف (أوائل الفرقة) للطلاب</span></label>
+      <button type="submit" class="btn-p" style="width:100%">حفظ الإعدادات</button>
+    </form>
+    <div class="card card-soft">
+      <h4 style="margin-bottom:8px">ترقية فرقة نهاية العام</h4>
+      <div class="grid2" style="margin-bottom:8px"><input id="promFrom" placeholder="من (prep)" value="prep"><input id="promTo" placeholder="إلى (y1)" value="y1"></div>
+      <button type="button" class="btn-gold" style="width:100%" onclick="twoTap('prom',this,runPromoteClass)">ترقية طلاب الفرقة الآن</button>
+    </div>`;
+  }
+
+  const tabs = [['req', `الطلبات (${reqs.length})`], ['tch', 'المعلمون'], ['subj', 'المواد'], ['assign', 'الإسناد'], ['cfg', 'الإعدادات']];
+  const html = `<div class="row" style="margin-bottom:12px;gap:6px">${tabs.map(([k, l]) => `<button type="button" class="chip-btn ${ADM_TAB === k ? 'on' : ''}" onclick="openOwnerAdminModal('${k}')">${l}</button>`).join('')}</div>${body}`;
+  if (MODAL_STACK.length && MODAL_STACK[MODAL_STACK.length - 1].title === 'لوحة إدارة الأكاديمية') {
+    MODAL_STACK[MODAL_STACK.length - 1].bodyHtml = html;
+    renderModals();
+  } else {
+    openModal('لوحة إدارة الأكاديمية', html);
+  }
+}
+
+async function submitSaveTeacher(e) {
+  e.preventDefault();
+  const r = await api('saveTeacher', [TOK.t, { id: document.getElementById('atId').value.trim(), name: document.getElementById('atName').value.trim(), phone: document.getElementById('atPhone').value.trim(), pin: document.getElementById('atPin').value.trim(), role: document.getElementById('atRole').value, active: true }]);
+  if (!r || !r.ok) { toast(r?.msg || 'تعذّر الحفظ'); return; }
+  toast('تم حفظ المعلم بنجاح');
+  await refreshTeacherDashboard();
+  openOwnerAdminModal('tch');
+}
+async function toggleTeacherActive(id, role, active) {
+  const r = await api('saveTeacher', [TOK.t, { id, role, active }]);
+  if (r && r.ok) { toast('تم تحديث الحالة'); await refreshTeacherDashboard(); openOwnerAdminModal('tch'); }
+}
+async function submitNewSubject(e) {
+  e.preventDefault();
+  const r = await api('saveSubject', [TOK.t, { id: document.getElementById('asbId').value.trim(), classId: document.getElementById('asbCls').value, name: document.getElementById('asbName').value.trim(), shortName: document.getElementById('asbShort').value.trim(), kind: document.getElementById('asbKind').value, term: document.getElementById('asbTerm').value.trim() || '1', bookUrl: document.getElementById('asbBook').value.trim(), active: true }]);
+  if (!r || !r.ok) { toast(r?.msg || 'تعذّرت الإضافة'); return; }
+  toast('تمت إضافة المادة بنجاح');
+  await refreshTeacherDashboard();
+  openOwnerAdminModal('subj');
+}
+async function submitSaveAssignment(e) {
+  e.preventDefault();
+  const r = await api('saveAssignment', [TOK.t, { teacherId: document.getElementById('asnTch').value, classId: document.getElementById('asnCls').value, subjectId: document.getElementById('asnSubj').value, role: 'teacher' }]);
+  if (!r || !r.ok) { toast(r?.msg || 'تعذّر الإسناد'); return; }
+  toast('تم إسناد المادة للمعلم');
+  await refreshTeacherDashboard();
+}
+async function submitOwnerSettings(e) {
+  e.preventDefault();
+  const r = await api('saveSettings', [TOK.t, { admin_wa_phone: document.getElementById('stgAdminWa').value.trim(), wa_group_url: document.getElementById('stgWaGrp').value.trim(), show_leaderboard: document.getElementById('stgLb').checked }]);
+  if (!r || !r.ok) { toast(r?.msg || 'تعذّر الحفظ'); return; }
+  toast('تم حفظ إعدادات الأكاديمية');
+  await refreshTeacherDashboard();
+}
+
+async function toggleSubjectActive(id, active) {
+  const r = await api('saveSubject', [TOK.t, { id, active }]);
+  if (r && r.ok) { toast('تم تحديث حالة المادة'); closeModal(); refreshTeacherDashboard(); }
+  else toast(r?.msg || 'تعذّر التحديث');
+}
+
+async function runPromoteClass() {
+  const fromClassId = document.getElementById('promFrom').value.trim();
+  const toClassId = document.getElementById('promTo').value.trim();
+  const r = await api('promoteClass', [TOK.t, { fromClassId, toClassId }]);
+  if (r && r.ok) { toast(`تمت ترقية ${r.promoted} طالبًا بنجاح`); closeModal(); refreshTeacherDashboard(); }
+  else toast(r?.msg || 'تعذّرت الترقية');
+}
+
+/* ==================== PREVIEW AS STUDENT (§10.6, T20) ==================== */
+async function enterPreviewMode() {
+  MODE = 'preview';
+  lsSet(APP_KEY + '_mode', 'preview');
+  await startStudentMode({ classId: SCOPE.classId, subjectId: SCOPE.subjectId });
+}
+
+async function leavePreview() {
+  await flush();
+  MODE = 'teacher';
+  lsSet(APP_KEY + '_mode', 'teacher');
+  TAB = 'home'; SUBVIEW = null; SESSION = null; TIMED_EX = null; MOCK_EX = null;
+  await startTeacherMode();
+}
+
+/* ==================== BOOT, POLLING & RENDER ORCHESTRATION ==================== */
+async function startStudentMode(previewScope) {
+  const cachedC = lsGet(APP_KEY + '_content');
+  if (cachedC && cachedC.json) {
+    try { C = JSON.parse(cachedC.json); } catch {}
+  }
+  const localS = lsGet(APP_KEY + '_s_' + seatKey());
+  S = localS ? { ...emptyState(), ...localS, it: decodeItMap(localS.it, localS.ep) } : emptyState();
+
+  try {
+    const r = await api('boot', [TOK.t, cachedC?.cv || '', previewScope || undefined]);
+    if (!r || !r.ok) {
+      if (cachedC?.json) { SYNC_STATE = 'off'; rebuildIndices(); render(); return; }
+      return;
+    }
+    BOOT = r;
+    CLOCK = (r.now || Date.now()) - Date.now();
+    if (r.course?.code) APP_KEY = 'p' + r.course.code;
+    if (r.content) {
+      lsSet(APP_KEY + '_content', { cv: r.cv, json: r.content });
+      C = JSON.parse(r.content);
+    }
+    if (r.course) C.course = { ...C.course, ...r.course };
+    const savedSubj = lsGet(APP_KEY + '_subj_id');
+    const validSubs = (r.subjects || []).map(x => x.id);
+    SUBJ_ID = (previewScope?.subjectId && validSubs.includes(previewScope.subjectId))
+      ? previewScope.subjectId
+      : (savedSubj && validSubs.includes(savedSubj) ? savedSubj : (validSubs[0] || ''));
+
+    if (r.manifestUrl && SUBJ_ID) await loadHybridSubject(SUBJ_ID);
+    rebuildIndices();
+    if (r.state) {
+      const serverS = JSON.parse(r.state);
+      S = mergeStates(S, serverS);
+      saveLocal();
+    }
+    SYNC_STATE = S.q.length ? 'wait' : 'ok';
+    queueBanners(r.notifs);
+    startPolling();
+    render();
+  } catch {
+    if (cachedC?.json) { SYNC_STATE = 'off'; rebuildIndices(); render(); }
+    else toast('تعذّر الاتصال بالخادم');
+  }
+}
+
+async function startTeacherMode() {
+  // T43: Stale-While-Revalidate instant boot (< 100 ms) from sanitized localStorage snapshot
+  const cachedDash = lsGet(APP_KEY + '_tdash_v3');
+  if (cachedDash && cachedDash.ok) {
+    D = cachedDash;
+    if (D.scope) SCOPE = { classId: D.scope.classId, subjectId: D.scope.subjectId };
+    render();
+  }
+  await refreshTeacherDashboard();
+  // Also fetch Content for exam builder
+  try {
+    const cachedC = lsGet(APP_KEY + '_content');
+    const br = await api('boot', [TOK.t, cachedC?.cv || '', SCOPE]);
+    if (br && br.ok) {
+      BOOT = br;
+      if (br.content) { lsSet(APP_KEY + '_content', { cv: br.cv, json: br.content }); C = JSON.parse(br.content); }
+      if (br.manifestUrl && SCOPE.subjectId) await loadHybridSubject(SCOPE.subjectId);
+      rebuildIndices();
+    }
+  } catch {}
+}
+
+async function refreshTeacherDashboard() {
+  const r = await api('getTeacherDashboard', [TOK.t, SCOPE.classId ? SCOPE : undefined]);
+  if (!r || !r.ok) { if (r && !r.auth) toast(r.msg || 'تعذّر تحميل اللوحة'); return; }
+  D = r;
+  SCOPE = { classId: r.scope.classId, subjectId: r.scope.subjectId };
+  if (r.course?.code) APP_KEY = 'p' + r.course.code;
+  cacheTeacherDashSanitized(r);
+  render();
+}
+
+function startPolling() {
+  clearInterval(POLL_TIMER);
+  let lastNow = BOOT?.now || Date.now();
+  const sec = Math.max(30, Number(BOOT?.course?.pollSeconds || 60));
+  POLL_TIMER = setInterval(async () => {
+    if (!TOK || MODE === 'teacher') return;
+    if (document.hidden && (!('Notification' in window) || Notification.permission !== 'granted')) return;
+    try {
+      const r = await api('poll', [TOK.t, lastNow]);
+      if (r && r.ok) {
+        lastNow = r.now;
+        CLOCK = r.now - Date.now();
+        if (BOOT) {
+          BOOT.unread = r.unread;
+          if (r.exams) BOOT.exams = r.exams;
+          if (r.notifs && r.notifs.length) {
+            BOOT.notifs = [...r.notifs, ...(BOOT.notifs || [])].slice(0, 50);
+            queueBanners(r.notifs);
+            if (document.hidden && Notification.permission === 'granted' && navigator.serviceWorker?.ready) {
+              const reg = await navigator.serviceWorker.ready;
+              r.notifs.forEach(n => reg.showNotification(C.course.title || 'أكاديمية ابن مسعود', { body: n.text, tag: n.id, data: { target: n.target }, icon: 'icons/icon-192.png', lang: 'ar', dir: 'rtl' }));
+            }
+          }
+          render();
+        }
+      }
+    } catch {}
+  }, sec * 1000);
+}
+
+function render() {
+  const root = document.getElementById('app');
+  if (!TOK) { root.innerHTML = renderLogin(); return; }
+  if (MODE === 'teacher') {
+    let body = '';
+    if (!D) body = '<div class="card mut" style="text-align:center">جارٍ تحميل لوحة الأستاذ...</div>';
+    else if (T_TAB === 't-home') body = renderTeacherHome();
+    else if (T_TAB === 't-students') body = renderTeacherStudents();
+    else if (T_TAB === 't-exams') body = renderTeacherExams();
+    else if (T_TAB === 't-msgs') body = renderTeacherMessages();
+    root.innerHTML = renderTeacherShell(body);
+    hydrateMediaThumbs(root);
+    return;
+  }
+
+  let body = '';
+  if (SESSION) body = renderSessionRunner();
+  else if (TAB === 'home') body = renderStudentHome();
+  else if (TAB === 'study') body = renderStudentStudy();
+  else if (TAB === 'practice') body = renderStudentPractice();
+  else if (TAB === 'maps') body = renderStudentMaps();
+  else if (TAB === 'exam') body = renderStudentExams();
+  else if (TAB === 'teacher') body = renderStudentMessages();
+  root.innerHTML = renderStudentShell(body);
+  hydrateMediaThumbs(root);
+}
+
+// Visibility & periodic flush
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && S && S.q.length) flush();
+});
+setInterval(() => { if (S && S.q.length && !document.hidden) flush(); }, 60000);
+
+// Service worker registration (Pages host only)
+if ('serviceWorker' in navigator && !window.google?.script) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+  navigator.serviceWorker.addEventListener('message', e => { if (e.data?.target) routeTarget(e.data.target); });
+}
+
+// Route #n= deep links from notifications
+if (location.hash.startsWith('#n=')) {
+  const t = decodeURIComponent(location.hash.slice(3));
+  try { history.replaceState(null, '', location.pathname + location.search); } catch {}
+  setTimeout(() => routeTarget(t), 400);
+}
+
+// Expose deterministic helpers for automated verification (T09–T11, T19, T47, T50, T52)
+window.__APP__ = {
+  nd, multiScore, ordScore, diaScore, waNum, buildWaText, fillVars,
+  encodeItCompact, decodeItMap, mergeStates, r4,
+  getState: () => ({ MODE, TAB, T_TAB, SUBJ_ID, FILTER_ST, SCOPE, S, D, BOOT, C })
+};
+
+// Initial boot
+(async function init() {
+  const savedTheme = lsGet(APP_KEY + '_theme');
+  if (savedTheme === 'dark' || savedTheme === 'light') applyTheme(savedTheme);
+  TOK = lsGet(APP_KEY + '_tok');
+  MODE = lsGet(APP_KEY + '_mode') || (TOK?.role === 's' ? 'student' : 'teacher');
+  if (!TOK) {
+    render();
+    ensurePublicInfo().then(() => { if (!TOK) render(); });
+    return;
+  }
+  if (MODE === 'teacher') await startTeacherMode();
+  else await startStudentMode();
+})();
+</script>
+</body>
+</html>

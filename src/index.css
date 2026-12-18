@@ -1,0 +1,166 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme inline {
+  --font-sans: "IBM Plex Sans Arabic", "Noto Sans Arabic", Tahoma, system-ui, sans-serif;
+  --font-heading: "Readex Pro", "IBM Plex Sans Arabic", "Noto Sans Arabic", Tahoma, sans-serif;
+  --color-background: var(--bg);
+  --color-foreground: var(--ink);
+  --color-card: var(--card);
+  --color-card-foreground: var(--ink);
+  --color-muted: var(--soft);
+  --color-muted-foreground: var(--mut);
+  --color-border: var(--line);
+  --color-primary: var(--g);
+  --color-primary-foreground: var(--onG);
+  --color-accent: var(--gold);
+  --color-success: var(--ok);
+  --color-destructive: var(--no);
+}
+
+:root {
+  --bg: #FAFBF9;
+  --ink: #13201A;
+  --mut: #43544B;
+  --line: #D6E1DB;
+  --soft: #F1F6F3;
+  --card: #FFFFFF;
+  --g: #0F5132;
+  --g2: #146C43;
+  --gfield: #0F5132;
+  --onG: #FFFFFF;
+  --gold: #C89B3C;
+  --y: #F4BF14;
+  --yink: #2B2000;
+  --ok: #0E7A4F;
+  --okbg: #E3F5EC;
+  --no: #C53030;
+  --nobg: #FDEAEA;
+  --part: #7A5600;
+  --partbg: #FDF3DC;
+  --font-scale: 1;
+}
+
+.dark {
+  --bg: #0C1310;
+  --ink: #ECF4EF;
+  --mut: #A9BDB2;
+  --line: #273A31;
+  --soft: #14201A;
+  --card: #121D18;
+  --g: #3FCF95;
+  --g2: #5BE0AA;
+  --gfield: #0D3B2A;
+  --onG: #072015;
+  --gold: #F6C935;
+  --y: #F6C935;
+  --yink: #221900;
+  --ok: #54DC9E;
+  --okbg: #103221;
+  --no: #FF7B7B;
+  --nobg: #3E1616;
+  --part: #F6C935;
+  --partbg: #35280A;
+}
+
+html {
+  font-size: calc(16px * var(--font-scale));
+  scroll-behavior: smooth;
+  scroll-padding-top: 4.75rem;
+  scroll-padding-bottom: 6.75rem;
+  overflow-x: hidden;
+}
+
+body {
+  font-family: var(--font-sans);
+  background-color: var(--bg);
+  color: var(--ink);
+  font-size: 1rem;
+  line-height: 1.65;
+  overflow-x: hidden;
+  min-height: 100dvh;
+  -webkit-tap-highlight-color: transparent;
+}
+
+h1, h2, h3, h4, .font-heading {
+  font-family: var(--font-heading);
+  letter-spacing: 0;
+}
+
+/* Generous line-height for Islamic texts, questions, hadith & chat bubbles */
+.arabic-reading {
+  font-family: var(--font-sans);
+  font-size: 1rem;
+  line-height: 1.8;
+}
+
+/* Accessible keyboard focus indicator (WCAG 2.4.11 & 2.4.13) */
+:focus-visible {
+  outline: 2px solid var(--g);
+  outline-offset: 2px;
+}
+
+/* Safe area padding helpers for mobile PWA / Android Capacitor */
+.safe-bottom {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+}
+
+.app-pb {
+  padding-bottom: calc(6.75rem + env(safe-area-inset-bottom));
+}
+
+/* Subtle Islamic geometric pattern background for hero cards */
+.islamic-hero-pattern {
+  background-image:
+    radial-gradient(circle at 12% 18%, rgba(200, 155, 60, 0.16) 0%, transparent 42%),
+    radial-gradient(circle at 88% 82%, rgba(255, 255, 255, 0.08) 0%, transparent 45%);
+}
+
+@keyframes border-beam-spin {
+  0% {
+    offset-distance: 0%;
+  }
+  100% {
+    offset-distance: 100%;
+  }
+}
+
+.animate-border-beam {
+  animation: border-beam-spin var(--duration, 10s) linear infinite;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Honor OS Reduced Motion preference (WCAG 2.3.3) */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: #ffffff !important;
+    color: #111111 !important;
+  }
+  .print-card {
+    box-shadow: none !important;
+    border: 2px solid #0F5132 !important;
+    break-inside: avoid;
+  }
+}

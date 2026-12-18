@@ -1,0 +1,27 @@
+{
+  "name": "أكاديمية ابن مسعود للعلوم الشرعية",
+  "short_name": "ابن مسعود",
+  "description": "منصة المراجعة والتدريب والامتحانات والمتابعة لطلاب ومعلمي أكاديمية ابن مسعود للعلوم الشرعية",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "dir": "rtl",
+  "lang": "ar",
+  "background_color": "#FAFBF9",
+  "theme_color": "#0F5132",
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

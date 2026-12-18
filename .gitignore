@@ -1,0 +1,16 @@
+node_modules/
+test/shots/
+private-data/
+.env
+.env.local
+dist/
+android/
+videos/
+banks/
+content/out/
+reference-v2/
+.DS_Store
+*.log
+*.zip
+*.xlsx
+START-PROMPT-FOR-NEW-CHAT.txt
