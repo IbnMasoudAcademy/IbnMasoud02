@@ -5,6 +5,9 @@ on:
     branches: [main]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build-android-apk:
     runs-on: ubuntu-latest
@@ -70,3 +73,17 @@ jobs:
           name: ibn-masoud-academy-android-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
           retention-days: 30
+
+      - name: Publish Direct Download Release (APK)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cp android/app/build/outputs/apk/debug/app-debug.apk ibn-masoud-academy.apk
+          if gh release view latest >/dev/null 2>&1; then
+            gh release upload latest ibn-masoud-academy.apk --clobber
+          else
+            gh release create latest ibn-masoud-academy.apk \
+              --title "أكاديمية ابن مسعود للعلوم الشرعية (Android APK)" \
+              --notes "أحدث نسخة جاهزة للتثبيت المباشر على هواتف أندرويد." \
+              --latest
+          fi

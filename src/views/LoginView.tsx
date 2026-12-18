@@ -83,15 +83,19 @@ export function LoginView({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const errs: { id?: string; pin?: string } = {};
-    const cleanPin = nd(pin).replace(/\D/g, '');
+    const cleanStudentPin = nd(pin).replace(/\D/g, '');
+    const cleanStaffPin = nd(pin).trim();
     if (mode === 'student') {
       const cleanSeat = nd(seat).replace(/\D/g, '');
       if (!/^\d{1,8}$/.test(cleanSeat)) errs.id = 'أدخل رقم جلوس صحيح بالأرقام (مثال: 6611)';
+      if (!/^\d{4,8}$/.test(cleanStudentPin)) {
+        errs.pin = 'الرقم السري للطالب يتكوّن من 4 إلى 8 أرقام فقط';
+      }
     } else {
-      if (!nd(staffId).trim()) errs.id = 'أدخل كود المعلم (مثال: T01) أو رقم هاتفك المسجّل';
-    }
-    if (!/^\d{4,8}$/.test(cleanPin)) {
-      errs.pin = 'الرقم السري يتكوّن من 4 إلى 8 أرقام فقط';
+      if (!nd(staffId).trim()) errs.id = 'أدخل كود المعلم (مثال: OWNER) أو رقم هاتفك المسجّل';
+      if (cleanStaffPin.length < 4 || cleanStaffPin.length > 32) {
+        errs.pin = 'أدخل كلمة المرور أو الرقم السري (4 أحرف أو أرقام على الأقل)';
+      }
     }
     if (errs.id || errs.pin) {
       setFieldErrors(errs);
@@ -107,12 +111,12 @@ export function LoginView({
               session: { access_token: string; refresh_token: string };
               profile: AuthProfile;
               assignments?: StaffAssignment[];
-            }>({ action: 'student_login', seat: nd(seat), pin: cleanPin })
+            }>({ action: 'student_login', seat: nd(seat), pin: cleanStudentPin })
           : await callAuthLogin<{
               session: { access_token: string; refresh_token: string };
               profile: AuthProfile;
               assignments?: StaffAssignment[];
-            }>({ action: 'staff_login', identifier: nd(staffId), pin: cleanPin });
+            }>({ action: 'staff_login', identifier: nd(staffId), pin: cleanStaffPin });
 
       if (!res.ok || !res.session) {
         const msg = res.msg || 'تعذّر تسجيل الدخول — تأكد من رقم الجلوس/الكود والرقم السري';
@@ -336,16 +340,16 @@ export function LoginView({
 
                 <div className="space-y-1.5">
                   <label className="flex items-center justify-between text-sm font-semibold text-foreground" htmlFor="pin-input">
-                    <span>الرقم السري</span>
+                    <span>{mode === 'student' ? 'الرقم السري' : 'كلمة المرور / الرقم السري'}</span>
                     <span className="text-xs font-medium text-[var(--no)]">* مطلوب</span>
                   </label>
                   <Input
                     id="pin-input"
                     type="password"
-                    inputMode="numeric"
+                    inputMode={mode === 'student' ? 'numeric' : 'text'}
                     dir="ltr"
                     className="text-right tabular-nums"
-                    placeholder={mode === 'student' ? '4 أرقام' : '6 أرقام'}
+                    placeholder={mode === 'student' ? '4 أرقام' : 'كلمة المرور أو الرقم السري'}
                     value={pin}
                     onChange={(e) => {
                       setPin(e.target.value);
@@ -395,67 +399,6 @@ export function LoginView({
               </div>
             </CardContent>
           </Card>
-
-          {/* Quick Demo Accounts */}
-          <details className="mt-4 rounded-2xl border border-border bg-card/70 px-4 py-3 text-sm">
-            <summary className="cursor-pointer font-bold text-muted-foreground select-none min-h-[44px] flex items-center">
-              حسابات التجربة السريعة (للاختبار والتطوير)
-            </summary>
-            <div className="mt-3 grid grid-cols-2 gap-2.5">
-              <button
-                type="button"
-                onClick={() => {
-                  setMode('student');
-                  setSeat('6611');
-                  setPin('4829');
-                  setFieldErrors({});
-                }}
-                className="min-h-[52px] rounded-xl border border-border bg-muted/60 p-2.5 text-right hover:bg-muted cursor-pointer"
-              >
-                <div className="font-bold text-foreground">طالب (تمهيدي)</div>
-                <div dir="ltr" className="text-xs text-muted-foreground tabular-nums text-right">6611 / 4829</div>
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setMode('staff');
-                  setStaffId('T01');
-                  setPin('111111');
-                  setFieldErrors({});
-                }}
-                className="min-h-[52px] rounded-xl border border-border bg-muted/60 p-2.5 text-right hover:bg-muted cursor-pointer"
-              >
-                <div className="font-bold text-foreground">معلم (د. محمد)</div>
-                <div dir="ltr" className="text-xs text-muted-foreground tabular-nums text-right">T01 / 111111</div>
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setMode('staff');
-                  setStaffId('SUPG');
-                  setPin('555555');
-                  setFieldErrors({});
-                }}
-                className="min-h-[52px] rounded-xl border border-border bg-muted/60 p-2.5 text-right hover:bg-muted cursor-pointer"
-              >
-                <div className="font-bold text-foreground">مشرف عام</div>
-                <div dir="ltr" className="text-xs text-muted-foreground tabular-nums text-right">SUPG / 555555</div>
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setMode('staff');
-                  setStaffId('OWNER');
-                  setPin('123456');
-                  setFieldErrors({});
-                }}
-                className="min-h-[52px] rounded-xl border border-border bg-muted/60 p-2.5 text-right hover:bg-muted cursor-pointer"
-              >
-                <div className="font-bold text-foreground">مدير النظام</div>
-                <div dir="ltr" className="text-xs text-muted-foreground tabular-nums text-right">OWNER / 123456</div>
-              </button>
-            </div>
-          </details>
         </BlurFade>
       </main>
 

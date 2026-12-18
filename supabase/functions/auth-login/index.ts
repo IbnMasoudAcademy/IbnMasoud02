@@ -280,15 +280,19 @@ Deno.serve(async (req: Request) => {
       });
     }
 
-    // Staff Login (teacher_id OR Egyptian phone + PIN)
+    // Staff Login (teacher_id OR Egyptian phone + PIN/password)
     if (action === 'staff_login') {
       const rawId = nd(body.identifier).trim();
-      const pin = nd(body.pin).replace(/\D/g, '');
-      if (!rawId || !/^\d{4,8}$/.test(pin)) {
-        return json({ ok: false, msg: 'أدخل كود المعلم أو رقم الهاتف والرقم السري الصحيح' });
+      const pin = nd(body.pin).trim();
+      if (!rawId || pin.length < 4 || pin.length > 32) {
+        return json({ ok: false, msg: 'أدخل كود المعلم أو رقم الهاتف وكلمة المرور الصحيحة' });
       }
 
-      const digitsOnly = rawId.replace(/\D/g, '');
+      let digitsOnly = rawId.replace(/\D/g, '');
+      if (digitsOnly.startsWith('0020')) digitsOnly = '0' + digitsOnly.slice(4);
+      else if (digitsOnly.startsWith('20') && digitsOnly.length === 12) digitsOnly = '0' + digitsOnly.slice(2);
+      else if (digitsOnly.length === 10 && digitsOnly.startsWith('1')) digitsOnly = '0' + digitsOnly;
+
       let staff = null;
       if (/^01[0125]\d{8}$/.test(digitsOnly)) {
         const { data } = await admin
@@ -333,7 +337,12 @@ Deno.serve(async (req: Request) => {
       }
 
       const computed = await hashPin(pin, cred.pin_salt);
-      if (!timingSafeEqual(computed, cred.pin_hash)) {
+      let matched = timingSafeEqual(computed, cred.pin_hash);
+      if (!matched && pin.toLowerCase() !== pin) {
+        const computedLower = await hashPin(pin.toLowerCase(), cred.pin_salt);
+        matched = timingSafeEqual(computedLower, cred.pin_hash);
+      }
+      if (!matched) {
         const lockAfter = await recordFailure(admin, lockKey);
         return json({ ok: false, msg: lockAfter || 'بيانات دخول المعلم/المشرف غير صحيحة' });
       }
