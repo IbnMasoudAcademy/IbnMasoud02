@@ -18,12 +18,12 @@ import type {
   StudentRow,
   SubjectRow,
 } from '@/lib/types';
-import { compressImageFile } from '@/lib/imageCompress';
+import { compressImageFile, validateUploadFile } from '@/lib/imageCompress';
 import { downloadCsvUtf8Bom } from '@/lib/exportCsv';
 import { buildTableReportPrintBody, printOrShareHtmlDocument } from '@/lib/nativePrint';
 import { buildWaMessage, waLink } from '@/lib/whatsapp';
 import { openExternalUrl } from '@/lib/nativeLinks';
-import { formatArDateShort } from '@/lib/utils';
+import { cairoTodayIso, formatArDateShort } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -61,7 +61,7 @@ export function AttendanceAndGradesPanel({
   const isTilawah = subject.kind === 'تلاوة';
 
   const [subTab, setSubTab] = useState<'attendance' | 'grades'>('attendance');
-  const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [date, setDate] = useState(() => cairoTodayIso());
   const [sessionNote, setSessionNote] = useState('');
   const [drafts, setDrafts] = useState<Record<number, DraftRec>>({});
   const [savingAtt, setSavingAtt] = useState(false);
@@ -150,14 +150,23 @@ export function AttendanceAndGradesPanel({
     try {
       let filePath = '';
       if (gradeFile) {
-        const compressed = await compressImageFile(gradeFile, 1280, 300 * 1024);
-        const ext = gradeFile.type === 'application/pdf' ? 'pdf' : 'jpg';
+        const check = validateUploadFile(gradeFile);
+        if (!check.ok) {
+          toast.error(check.error);
+          return;
+        }
+        const uploadBody =
+          check.kind === 'image' ? await compressImageFile(gradeFile, 1280, 300 * 1024) : gradeFile;
+        const ext = check.kind === 'pdf' ? 'pdf' : 'jpg';
         filePath = `${classId}/${gradeSeat}/${Date.now()}.${ext}`;
         const { error: upErr } = await supabase.storage
           .from('exam-files')
-          .upload(filePath, compressed, { contentType: compressed.type || 'image/jpeg', upsert: true });
+          .upload(filePath, uploadBody, {
+            contentType: check.kind === 'pdf' ? 'application/pdf' : uploadBody.type || 'image/jpeg',
+            upsert: true,
+          });
         if (upErr) {
-          toast.error('فشل رفع صورة الورقة: ' + upErr.message);
+          toast.error('فشل رفع الملف: ' + upErr.message);
           return;
         }
       }
@@ -165,7 +174,7 @@ export function AttendanceAndGradesPanel({
       const res = await callStaffAction({
         action: 'save_manual_grade',
         grade: {
-          grade_date: new Date().toISOString().slice(0, 10),
+          grade_date: cairoTodayIso(),
           class_id: classId,
           subject_id: subject.subject_id,
           kind: gradeKind,
@@ -524,15 +533,29 @@ export function AttendanceAndGradesPanel({
                     <Input value={gradeNote} onChange={(e) => setGradeNote(e.target.value)} placeholder="أحسنت..." />
                   </div>
                   <div className="space-y-1">
-                    <label className="text-xs font-semibold">صورة ورقة الامتحان (تُضغط تلقائياً ≤ 300KB)</label>
+                    <label className="text-xs font-semibold">صورة ورقة الامتحان (≤ 300KB) أو PDF (≤ 5MB)</label>
                     <label className="flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-dashed border-border bg-muted/40 px-3 text-xs font-semibold cursor-pointer hover:bg-muted">
                       <Upload className="h-4 w-4 text-[var(--g)]" />
                       <span className="truncate">{gradeFile ? gradeFile.name : 'اختر صورة أو PDF'}</span>
                       <input
                         type="file"
-                        accept="image/*,application/pdf"
+                        accept="image/*,application/pdf,.pdf"
                         className="hidden"
-                        onChange={(e) => setGradeFile(e.target.files?.[0] || null)}
+                        onChange={(e) => {
+                          const picked = e.target.files?.[0] || null;
+                          if (!picked) {
+                            setGradeFile(null);
+                            return;
+                          }
+                          const check = validateUploadFile(picked);
+                          if (!check.ok) {
+                            toast.error(check.error);
+                            setGradeFile(null);
+                            e.target.value = '';
+                            return;
+                          }
+                          setGradeFile(picked);
+                        }}
                       />
                     </label>
                   </div>

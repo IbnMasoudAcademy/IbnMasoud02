@@ -20,6 +20,36 @@ function nd(s: unknown): string {
     .replace(/[۰-۹]/g, (d) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)));
 }
 
+function normalizePhone(raw: unknown): string {
+  const ascii = nd(raw);
+  if (!ascii) return '';
+  const stripped = ascii.replace(/[\s\-().\u200E\u200F\u202A-\u202E]/g, '');
+  const hasPlus = stripped.startsWith('+');
+  const has00 = !hasPlus && stripped.startsWith('00');
+  const digits = stripped.replace(/\D/g, '');
+  if (!digits) return '';
+
+  if (/^01[0125]\d{8}$/.test(digits)) return digits;
+  if (/^1[0125]\d{8}$/.test(digits)) return '0' + digits;
+  if (/^201[0125]\d{8}$/.test(digits)) return '0' + digits.slice(2);
+  if (/^00201[0125]\d{8}$/.test(digits)) return '0' + digits.slice(4);
+  if (/^2001[0125]\d{8}$/.test(digits)) return digits.slice(2);
+  if (/^002001[0125]\d{8}$/.test(digits)) return digits.slice(4);
+
+  if (hasPlus || has00) {
+    const e164 = has00 ? digits.slice(2) : digits;
+    if (/^[1-9]\d{7,14}$/.test(e164)) {
+      return '+' + e164;
+    }
+  }
+  return digits;
+}
+
+function isValidPhone(raw: unknown): boolean {
+  const norm = normalizePhone(raw);
+  return /^01[0125]\d{8}$/.test(norm) || /^\+[1-9]\d{7,14}$/.test(norm);
+}
+
 function toHex(buf: ArrayBuffer): string {
   return Array.from(new Uint8Array(buf))
     .map((b) => b.toString(16).padStart(2, '0'))
@@ -317,17 +347,13 @@ Deno.serve(async (req: Request) => {
         return json({ ok: false, msg: 'أدخل كود المعلم أو رقم الهاتف وكلمة المرور الصحيحة' });
       }
 
-      let digitsOnly = rawId.replace(/\D/g, '');
-      if (digitsOnly.startsWith('0020')) digitsOnly = '0' + digitsOnly.slice(4);
-      else if (digitsOnly.startsWith('20') && digitsOnly.length === 12) digitsOnly = '0' + digitsOnly.slice(2);
-      else if (digitsOnly.length === 10 && digitsOnly.startsWith('1')) digitsOnly = '0' + digitsOnly;
-
+      const normPhone = normalizePhone(rawId);
       let staff = null;
-      if (/^01[0125]\d{8}$/.test(digitsOnly)) {
+      if (isValidPhone(rawId)) {
         const { data } = await admin
           .from('staff_users')
           .select('teacher_id, auth_user_id, name, phone, role, is_active, login_count')
-          .eq('phone', digitsOnly)
+          .eq('phone', normPhone)
           .maybeSingle();
         staff = data;
       }
@@ -426,7 +452,7 @@ Deno.serve(async (req: Request) => {
     if (action === 'submit_registration') {
       const reqType = body.request_type === 'teacher' ? 'teacher' : 'student';
       const name = String(body.name || '').trim().replace(/\s+/g, ' ');
-      const phone = nd(body.phone).replace(/\D/g, '');
+      const phone = normalizePhone(body.phone);
       const classId = body.class_id ? String(body.class_id).trim() : null;
       const subjectNote = String(body.subject_note || '').trim().slice(0, 200);
       const notes = String(body.notes || '').trim().slice(0, 500);
@@ -434,8 +460,8 @@ Deno.serve(async (req: Request) => {
       if (name.split(' ').length < 2 || name.length < 4) {
         return json({ ok: false, msg: 'يرجى كتابة الاسم ثنائياً على الأقل' });
       }
-      if (!/^01[0125]\d{8}$/.test(phone)) {
-        return json({ ok: false, msg: 'يرجى إدخال رقم هاتف مصري صحيح (11 رقماً يبدأ بـ 01)' });
+      if (!isValidPhone(body.phone)) {
+        return json({ ok: false, msg: 'يرجى إدخال رقم هاتف مصري صحيح (010... / +20...) أو رقم دولي يبدأ بـ + أو 00' });
       }
       if (reqType === 'student' && !classId) {
         return json({ ok: false, msg: 'يرجى اختيار الفرقة الدراسية' });

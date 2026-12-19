@@ -1,6 +1,43 @@
+export const MAX_PDF_BYTES = 5 * 1024 * 1024; // 5 MB strict client & storage limit for PDFs
+
+export type UploadValidationResult =
+  | { ok: true; kind: 'pdf' | 'image' }
+  | { ok: false; error: string };
+
+/**
+ * Validates uploaded files before compression / Supabase Storage upload:
+ * - Rejects any PDF larger than 5 MB with a clear Arabic error message.
+ * - Accepts images (subsequently compressed to <= 1280px and <= 300 KB).
+ * - Rejects unsupported file types cleanly.
+ */
+export function validateUploadFile(file: { name: string; type: string; size: number }): UploadValidationResult {
+  const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
+  if (isPdf) {
+    if (file.size > MAX_PDF_BYTES) {
+      const mb = (file.size / (1024 * 1024)).toFixed(1);
+      return {
+        ok: false,
+        error: `حجم ملف الـ PDF (${mb} ميجابايت) يتجاوز الحد الأقصى المسموح به وهو 5 ميجابايت — يرجى ضغط الملف ثم إعادة المحاولة.`,
+      };
+    }
+    return { ok: true, kind: 'pdf' };
+  }
+
+  const isImage =
+    file.type.startsWith('image/') || /\.(png|jpe?g|webp|gif|bmp|heic)$/i.test(file.name);
+  if (isImage) {
+    return { ok: true, kind: 'image' };
+  }
+
+  return {
+    ok: false,
+    error: 'نوع الملف غير مدعوم — يُسمح برفع الصور أو ملفات PDF (بحد أقصى 5 ميجابايت) فقط.',
+  };
+}
+
 /**
  * Client-side image compression before uploading to Supabase Storage
- * Enforces max dimension <= 1280px and target size <= 300KB (WebP/JPEG).
+ * Enforces max dimension <= 1280px and target size <= 300KB (JPEG).
  */
 export async function compressImageFile(
   file: File,

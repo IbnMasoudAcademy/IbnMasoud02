@@ -17,7 +17,7 @@ import type {
   StudyReminderRow,
   SubjectRow,
 } from '@/lib/types';
-import { firstName, nd } from '@/lib/utils';
+import { cairoTodayIso, firstName, nd, normalizePhone } from '@/lib/utils';
 import { waLink } from '@/lib/whatsapp';
 import { openExternalUrl } from '@/lib/nativeLinks';
 import { Button } from '@/components/ui/button';
@@ -36,9 +36,7 @@ interface RemindBrothersPanelProps {
 type FilterMode = 'pending' | 'contacted' | 'all';
 
 function defaultTomorrowIso(): string {
-  const d = new Date();
-  d.setDate(d.getDate() + 1);
-  return d.toISOString().slice(0, 10);
+  return cairoTodayIso(new Date(Date.now() + 86400000));
 }
 
 function getArabicDayName(isoDate: string): string {
@@ -371,7 +369,7 @@ export function RemindBrothersPanel({
             const curStatus = rem?.contact_status || 'pending';
             const meta = STATUS_META[curStatus];
             const waUrl = st.phone ? waLink(st.phone, fillTemplate(st.name)) : '';
-            const cleanTel = nd(st.phone).replace(/\D/g, '');
+            const cleanTel = normalizePhone(st.phone);
 
             return (
               <Card key={st.seat}>

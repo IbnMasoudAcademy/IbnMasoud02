@@ -37,7 +37,7 @@ import type {
   SubjectRow,
 } from '@/lib/types';
 import type { FontSizeKey, ThemeMode } from '@/lib/theme';
-import { nd, phoneOk, relDays, ROLE_LABEL_AR } from '@/lib/utils';
+import { isValidPhone, nd, normalizePhone, relDays, ROLE_LABEL_AR } from '@/lib/utils';
 import { buildWaMessage, waLink } from '@/lib/whatsapp';
 import { openExternalUrl } from '@/lib/nativeLinks';
 import { useAndroidBackHandler } from '@/lib/nativeAndroid';
@@ -385,7 +385,7 @@ export function StaffApp({
       const res = await callStaffAction<{ student: StudentRow; plain_pin: string }>({
         action: 'add_student',
         name: newStName,
-        phone: nd(newStPhone),
+        phone: normalizePhone(newStPhone),
         class_id: activeClassId,
       });
       if (!res.ok) {
@@ -417,10 +417,11 @@ export function StaffApp({
       .map((line) => line.trim())
       .filter(Boolean)
       .map((line) => {
-        const m = line.match(/^(.+?)[,،\t\s]+(01[0125]\d{8}|[٠-٩]{11})$/);
+        // Supports Egyptian (010..., 10..., +20..., 0020...) & International (+966..., 00966...) with Arabic or Latin digits
+        const m = line.match(/^(.+?)[,،\t\s]+([+]?[\d٠-٩۰-۹][\d٠-٩۰-۹\s\-().]{7,20})$/);
         const name = m ? m[1].trim() : line;
-        const phone = m ? nd(m[2]).replace(/\D/g, '') : '';
-        const ok = name.split(/\s+/).length >= 2 && phoneOk(phone);
+        const phone = m ? normalizePhone(m[2]) : '';
+        const ok = name.split(/\s+/).length >= 2 && isValidPhone(phone);
         return { name, phone, ok };
       });
   }, [bulkText]);
@@ -1141,7 +1142,7 @@ export function StaffApp({
             </div>
             <div className="space-y-1">
               <label className="text-xs font-semibold">رقم الهاتف (واتساب)</label>
-              <Input type="tel" dir="ltr" className="text-right tabular-nums" value={newStPhone} onChange={(e) => setNewStPhone(e.target.value)} placeholder="01xxxxxxxxx" required />
+              <Input type="tel" dir="ltr" className="text-right tabular-nums" value={newStPhone} onChange={(e) => setNewStPhone(e.target.value)} placeholder="010... أو +2010... أو +966..." required />
             </div>
             <Button type="submit" size="lg" className="w-full" disabled={savingForm}>
               {savingForm ? <Loader2 className="h-4 w-4 animate-spin" /> : <UserPlus className="h-4 w-4" />}

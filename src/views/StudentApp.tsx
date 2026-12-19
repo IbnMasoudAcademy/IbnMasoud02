@@ -183,7 +183,16 @@ export function StudentApp({
   const [selectedLessonNo, setSelectedLessonNo] = useState<number | null>(null);
   const [selectedMapId, setSelectedMapId] = useState<string | null>(null);
   const [noteDraft, setNoteDraft] = useState('');
-  const [activePractice, setActivePractice] = useState<{ title: string; items: QuestionRow[] } | null>(null);
+  const [activePractice, setActivePractice] = useState<{
+    sessionId: number;
+    title: string;
+    items: QuestionRow[];
+  } | null>(null);
+  const practiceSessionSeqRef = useRef(1);
+  const startPracticeSession = useCallback((title: string, items: QuestionRow[]) => {
+    practiceSessionSeqRef.current += 1;
+    setActivePractice({ sessionId: practiceSessionSeqRef.current, title, items });
+  }, []);
   const [activeTimedExam, setActiveTimedExam] = useState<ExamRow | null>(null);
   const [reviewExamData, setReviewExamData] = useState<{
     exam: ExamRow;
@@ -600,21 +609,32 @@ export function StudentApp({
       updated_at: new Date().toISOString(),
     };
 
-    if (!navigator.onLine) {
-      setSyncState('offline');
-      await enqueueOfflineSync({ id: buildProgressSyncId(next), kind: 'progress', payload: progPayload });
-      await enqueueOfflineSync({ id: `day:${seat}:${t}`, kind: 'study_day', payload: dayPayload });
-      setPendingSyncCount((c) => c + 1);
-      return;
-    }
+    try {
+      if (!navigator.onLine) {
+        setSyncState('offline');
+        await enqueueOfflineSync({ id: buildProgressSyncId(next), kind: 'progress', payload: progPayload });
+        await enqueueOfflineSync({ id: `day:${seat}:${t}`, kind: 'study_day', payload: dayPayload });
+        setPendingSyncCount((c) => c + 1);
+        return;
+      }
 
-    const [pErr, dErr] = await Promise.all([
-      supabase.from('student_progress').upsert(progPayload, { onConflict: 'seat,question_id' }),
-      supabase.from('student_study_days').upsert(dayPayload, { onConflict: 'seat,day_num' }),
-    ]);
-    if (pErr.error || dErr.error) {
-      await enqueueOfflineSync({ id: buildProgressSyncId(next), kind: 'progress', payload: progPayload });
-      await enqueueOfflineSync({ id: `day:${seat}:${t}`, kind: 'study_day', payload: dayPayload });
+      const [pErr, dErr] = await Promise.all([
+        supabase.from('student_progress').upsert(progPayload, { onConflict: 'seat,question_id' }),
+        supabase.from('student_study_days').upsert(dayPayload, { onConflict: 'seat,day_num' }),
+      ]);
+      if (pErr.error || dErr.error) {
+        await enqueueOfflineSync({ id: buildProgressSyncId(next), kind: 'progress', payload: progPayload });
+        await enqueueOfflineSync({ id: `day:${seat}:${t}`, kind: 'study_day', payload: dayPayload });
+        setSyncState('pending');
+      }
+    } catch {
+      // Never let IndexedDB/network failures freeze the practice session UI
+      try {
+        await enqueueOfflineSync({ id: buildProgressSyncId(next), kind: 'progress', payload: progPayload });
+        await enqueueOfflineSync({ id: `day:${seat}:${t}`, kind: 'study_day', payload: dayPayload });
+      } catch {
+        // Ignore secondary storage errors (e.g., private browsing quota)
+      }
       setSyncState('pending');
     }
   };
@@ -891,6 +911,7 @@ export function StudentApp({
           />
         ) : activePractice ? (
           <PracticeSession
+            key={activePractice.sessionId}
             title={activePractice.title}
             initialQueue={activePractice.items}
             bookmarkedIds={bookmarkedIds}
@@ -908,10 +929,7 @@ export function StudentApp({
             }}
             onClose={() => setActivePractice(null)}
             onRestart={() =>
-              setActivePractice({
-                title: activePractice.title,
-                items: shuffle(activePractice.items),
-              })
+              startPracticeSession(activePractice.title, shuffle(activePractice.items))
             }
           />
         ) : (
@@ -1067,10 +1085,10 @@ export function StudentApp({
                       <Button
                         disabled={dailyData.queue.length === 0}
                         onClick={() =>
-                          setActivePractice({
-                            title: `المراجعة اليومية — ${activeSubject?.short_name || ''}`,
-                            items: dailyData.queue,
-                          })
+                          startPracticeSession(
+                            `المراجعة اليومية — ${activeSubject?.short_name || ''}`,
+                            dailyData.queue
+                          )
                         }
                       >
                         <Play className="h-4 w-4" />
@@ -1389,13 +1407,13 @@ export function StudentApp({
                             size="sm"
                             disabled={lesItems.length === 0}
                             onClick={() =>
-                              setActivePractice({
-                                title: `الدرس ${les.lesson_no}: ${les.name}`,
-                                items: lesItems
+                              startPracticeSession(
+                                `الدرس ${les.lesson_no}: ${les.name}`,
+                                lesItems
                                   .slice()
                                   .sort((a, b) => (progressMap.get(a.id)?.box || 0) - (progressMap.get(b.id)?.box || 0))
-                                  .slice(0, 15),
-                              })
+                                  .slice(0, 15)
+                              )
                             }
                           >
                             <Brain className="h-4 w-4" />
@@ -1548,7 +1566,7 @@ export function StudentApp({
                       <Button
                         size="sm"
                         disabled={dailyData.queue.length === 0}
-                        onClick={() => setActivePractice({ title: 'المراجعة اليومية', items: dailyData.queue })}
+                        onClick={() => startPracticeSession('المراجعة اليومية', dailyData.queue)}
                       >
                         ابدأ
                       </Button>
@@ -1568,10 +1586,10 @@ export function StudentApp({
                         variant="gold"
                         disabled={studyItems.filter((q) => bookmarkedIds.has(q.id)).length === 0}
                         onClick={() =>
-                          setActivePractice({
-                            title: 'تدريب على الأسئلة المفضلة',
-                            items: shuffle(studyItems.filter((q) => bookmarkedIds.has(q.id))),
-                          })
+                          startPracticeSession(
+                            'تدريب على الأسئلة المفضلة',
+                            shuffle(studyItems.filter((q) => bookmarkedIds.has(q.id)))
+                          )
                         }
                       >
                         ابدأ
@@ -1592,10 +1610,10 @@ export function StudentApp({
                         variant="outline"
                         disabled={studyItems.filter((q) => q.is_trap).length === 0}
                         onClick={() =>
-                          setActivePractice({
-                            title: 'تدريب الفخاخ المتكررة',
-                            items: shuffle(studyItems.filter((q) => q.is_trap)).slice(0, 15),
-                          })
+                          startPracticeSession(
+                            'تدريب الفخاخ المتكررة',
+                            shuffle(studyItems.filter((q) => q.is_trap)).slice(0, 15)
+                          )
                         }
                       >
                         ابدأ
@@ -1614,13 +1632,13 @@ export function StudentApp({
                         variant="outline"
                         disabled={studyItems.length === 0}
                         onClick={() =>
-                          setActivePractice({
-                            title: 'الأكثر تكراراً',
-                            items: wpick(
+                          startPracticeSession(
+                            'الأكثر تكراراً',
+                            wpick(
                               studyItems.filter((q) => q.type !== 'sc'),
                               15
-                            ),
-                          })
+                            )
+                          )
                         }
                       >
                         ابدأ
@@ -1651,15 +1669,15 @@ export function StudentApp({
                           }).length === 0
                         }
                         onClick={() =>
-                          setActivePractice({
-                            title: 'مراجعة أخطائي السابقة',
-                            items: shuffle(
+                          startPracticeSession(
+                            'مراجعة أخطائي السابقة',
+                            shuffle(
                               studyItems.filter((q) => {
                                 const p = progressMap.get(q.id);
                                 return p && p.last_score < 0.8;
                               })
-                            ).slice(0, 15),
-                          })
+                            ).slice(0, 15)
+                          )
                         }
                       >
                         ابدأ
@@ -1724,10 +1742,7 @@ export function StudentApp({
                             toast.info('لا توجد أسئلة في النطاق المختار');
                             return;
                           }
-                          setActivePractice({
-                            title: 'تدريب مخصص',
-                            items: shuffle(pool).slice(0, customCount),
-                          });
+                          startPracticeSession('تدريب مخصص', shuffle(pool).slice(0, customCount));
                         }}
                       >
                         ابدأ التدريب المخصص
@@ -1901,10 +1916,7 @@ export function StudentApp({
                             toast.info('لا توجد أسئلة كافية لبناء امتحان تجريبي');
                             return;
                           }
-                          setActivePractice({
-                            title: `امتحان تجريبي — ${activeSubject.short_name}`,
-                            items: flat,
-                          });
+                          startPracticeSession(`امتحان تجريبي — ${activeSubject.short_name}`, flat);
                         }}
                       >
                         <CheckCircle2 className="h-4 w-4 text-[var(--g)]" />
@@ -1974,7 +1986,8 @@ export function StudentApp({
         )}
       </main>
 
-      {/* Fixed Safe-Area Bottom Navigation Bar (Strictly 5 Equal Columns — Mobile UX Standard) */}
+      {/* Fixed Safe-Area Bottom Navigation Bar (hidden during PracticeSession & TimedExamRunner to avoid blocking taps) */}
+      {!activePractice && !activeTimedExam && (
       <nav
         aria-label="التنقل الرئيسي للطالب"
         className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card/95 backdrop-blur-md safe-bottom no-print"
@@ -2011,6 +2024,7 @@ export function StudentApp({
           })}
         </div>
       </nav>
+      )}
 
       {/* Subject Switcher Bottom Sheet */}
       <Dialog open={switcherOpen} onOpenChange={setSwitcherOpen}>

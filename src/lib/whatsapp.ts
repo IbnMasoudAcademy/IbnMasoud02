@@ -1,4 +1,4 @@
-import { firstName, nd } from './utils';
+import { firstName, normalizePhone } from './utils';
 
 export const DEFAULT_PUBLIC_APP_URL =
   import.meta.env.VITE_PUBLIC_APP_URL || 'https://ibnmasoudacademy.github.io/IbnMasoud02/';
@@ -37,12 +37,14 @@ export function getCachedPublicAppUrl(): string {
   return cachedPublicAppUrl;
 }
 
+/**
+ * Converts any valid Egyptian or international E.164 phone into bare digits for `https://wa.me/{digits}`.
+ */
 export function waNum(phone: string): string {
-  let d = nd(phone).replace(/\D/g, '');
-  if (d.startsWith('00')) d = d.slice(2);
-  if (d.length === 11 && d[0] === '0') d = '20' + d.slice(1);
-  else if (d.length === 10 && d[0] === '1') d = '20' + d;
-  return /^20\d{10}$/.test(d) ? d : '';
+  const norm = normalizePhone(phone);
+  if (/^01[0125]\d{8}$/.test(norm)) return '20' + norm.slice(1);
+  if (/^\+[1-9]\d{7,14}$/.test(norm)) return norm.slice(1);
+  return '';
 }
 
 export function waLink(phone: string, text: string): string {

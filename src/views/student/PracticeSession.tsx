@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import {
   Bookmark,
   BookmarkCheck,
+  Check,
   CheckCircle2,
   ChevronLeft,
   MessageCircle,
@@ -61,11 +62,17 @@ export function PracticeSession({
 
   const shuffledOptions = useMemo(() => {
     if (!item) return [];
-    if (item.type === 'mcq') return shuffle([item.answer, ...splitPipes(item.wrong_options)].filter(Boolean));
-    if (item.type === 'multi') return shuffle([...splitPipes(item.answer), ...splitPipes(item.wrong_options)].filter(Boolean));
-    if (item.type === 'ord') return shuffle(splitPipes(item.answer));
+    if (item.type === 'mcq') {
+      return shuffle(Array.from(new Set([item.answer, ...splitPipes(item.wrong_options)].filter(Boolean))));
+    }
+    if (item.type === 'multi') {
+      return shuffle(Array.from(new Set([...splitPipes(item.answer), ...splitPipes(item.wrong_options)].filter(Boolean))));
+    }
+    if (item.type === 'ord') {
+      return shuffle(Array.from(new Set(splitPipes(item.answer))));
+    }
     if (item.type === 'tf' && item.answer === 'خطأ') {
-      return shuffle([item.correction, ...splitPipes(item.wrong_options).slice(0, 2)].filter(Boolean));
+      return shuffle(Array.from(new Set([item.correction, ...splitPipes(item.wrong_options).slice(0, 2)].filter(Boolean))));
     }
     return [];
   }, [item]);
@@ -107,7 +114,11 @@ export function PracticeSession({
       nextSet.add(item.id);
       setGradedFirstIds(nextSet);
       setResults((prev) => [...prev, { q: item, score }]);
-      onGradeItem(item, score);
+      try {
+        void Promise.resolve(onGradeItem(item, score)).catch(() => undefined);
+      } catch {
+        // Storage/network failure must never freeze the practice UI
+      }
       if (score < 0.5 && queue.length < 60) {
         setQueue((prev) => [...prev, item]);
       }
@@ -177,7 +188,7 @@ export function PracticeSession({
   const scPoints = item.type === 'sc' ? splitPipes(item.answer) : [];
 
   return (
-    <div className="space-y-3 pb-24">
+    <div className="space-y-3 pb-32">
       {/* Top Progress Bar */}
       <div className="flex items-center gap-2.5">
         <Button size="sm" variant="outline" onClick={onClose}>
@@ -361,44 +372,75 @@ export function PracticeSession({
             </div>
           )}
 
-          {/* TYPE: MULTI */}
+          {/* TYPE: MULTI (اختيار متعدد) */}
           {item.type === 'multi' && (
-            <div className="space-y-2.5">
-              <p className="text-xs text-muted-foreground">اختر جميع الإجابات الصحيحة ثم اضغط «تحقق»:</p>
+            <div className="space-y-3">
+              <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+                <span>اختر جميع الإجابات الصحيحة ثم اضغط «تحقق من الإجابة»:</span>
+                {!revealed && selectedMulti.size > 0 && (
+                  <Badge variant="default" className="tabular-nums shrink-0">
+                    تم اختيار {selectedMulti.size}
+                  </Badge>
+                )}
+              </div>
               <div className="space-y-2">
-                {shuffledOptions.map((opt) => {
+                {shuffledOptions.map((opt, optIdx) => {
                   const expected = splitPipes(item.answer);
                   const checked = selectedMulti.has(opt);
-                  let cls = checked ? 'border-[var(--g)] bg-[var(--g)]/10 font-semibold' : 'border-border bg-card';
+                  let cls = checked
+                    ? 'border-[var(--g)] bg-[var(--g)]/10 font-semibold'
+                    : 'border-border bg-card hover:bg-muted/50';
+                  let boxCls = checked
+                    ? 'border-[var(--g)] bg-[var(--g)] text-[var(--onG)]'
+                    : 'border-muted-foreground/45 bg-background text-transparent';
                   if (revealed) {
-                    if (expected.includes(opt)) cls = 'border-[var(--ok)] bg-[var(--okbg)] font-bold';
-                    else if (checked) cls = 'border-[var(--no)] bg-[var(--nobg)]';
+                    if (expected.includes(opt)) {
+                      cls = 'border-[var(--ok)] bg-[var(--okbg)] font-bold';
+                      boxCls = 'border-[var(--ok)] bg-[var(--ok)] text-white';
+                    } else if (checked) {
+                      cls = 'border-[var(--no)] bg-[var(--nobg)]';
+                      boxCls = 'border-[var(--no)] bg-[var(--no)] text-white';
+                    }
                   }
                   return (
                     <button
-                      key={opt}
+                      key={`${item.id}-${optIdx}`}
                       type="button"
+                      role="checkbox"
+                      aria-checked={checked}
                       disabled={revealed}
                       onClick={() => {
-                        const next = new Set(selectedMulti);
-                        if (next.has(opt)) next.delete(opt);
-                        else next.add(opt);
-                        setSelectedMulti(next);
+                        setSelectedMulti((prev) => {
+                          const next = new Set(prev);
+                          if (next.has(opt)) next.delete(opt);
+                          else next.add(opt);
+                          return next;
+                        });
                       }}
-                      className={`w-full rounded-xl border p-3 text-right text-sm cursor-pointer disabled:cursor-default ${cls}`}
+                      className={`flex min-h-[48px] w-full items-start gap-3 rounded-xl border p-3.5 text-right text-sm leading-relaxed transition-colors cursor-pointer disabled:cursor-default ${cls}`}
                     >
-                      {opt}
+                      <span
+                        aria-hidden="true"
+                        className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border-2 transition-colors ${boxCls}`}
+                      >
+                        <Check className="h-3.5 w-3.5" strokeWidth={3} />
+                      </span>
+                      <span className="flex-1 arabic-reading">{opt}</span>
                     </button>
                   );
                 })}
               </div>
               {!revealed && (
                 <Button
+                  type="button"
+                  size="lg"
                   className="w-full"
                   disabled={selectedMulti.size === 0}
                   onClick={() => commitScore(scoreMulti(item, selectedMulti))}
                 >
-                  تحقق من الإجابة
+                  {selectedMulti.size > 0
+                    ? `تحقق من الإجابة (تم اختيار ${selectedMulti.size})`
+                    : 'اختر إجابة واحدة على الأقل'}
                 </Button>
               )}
             </div>
@@ -637,9 +679,9 @@ export function PracticeSession({
         </CardContent>
       </Card>
 
-      {/* Sticky Next Button */}
+      {/* Sticky Next Button (BottomNav is hidden during practice, so zero overlap!) */}
       {lastScore !== null && (
-        <div className="fixed inset-x-0 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-30 mx-auto max-w-3xl px-4">
+        <div className="fixed inset-x-0 bottom-[calc(1rem+env(safe-area-inset-bottom))] z-30 mx-auto max-w-3xl px-4">
           <Button size="lg" className="w-full shadow-lg" onClick={handleNext}>
             <span>{idx + 1 >= queue.length ? 'عرض نتيجة الجلسة' : 'السؤال التالي'}</span>
             <ChevronLeft className="h-5 w-5" />

@@ -54,9 +54,46 @@ function generatePin(len = 4): string {
   return String(lo + 2749).slice(0, len);
 }
 
-function phoneOk(p: string): boolean {
-  return /^01[0125]\d{8}$/.test(nd(p).replace(/\D/g, ''));
+function cairoTodayIso(date: Date = new Date()): string {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Africa/Cairo',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(date);
 }
+
+function normalizePhone(raw: unknown): string {
+  const ascii = nd(raw);
+  if (!ascii) return '';
+  const stripped = ascii.replace(/[\s\-().\u200E\u200F\u202A-\u202E]/g, '');
+  const hasPlus = stripped.startsWith('+');
+  const has00 = !hasPlus && stripped.startsWith('00');
+  const digits = stripped.replace(/\D/g, '');
+  if (!digits) return '';
+
+  if (/^01[0125]\d{8}$/.test(digits)) return digits;
+  if (/^1[0125]\d{8}$/.test(digits)) return '0' + digits;
+  if (/^201[0125]\d{8}$/.test(digits)) return '0' + digits.slice(2);
+  if (/^00201[0125]\d{8}$/.test(digits)) return '0' + digits.slice(4);
+  if (/^2001[0125]\d{8}$/.test(digits)) return digits.slice(2);
+  if (/^002001[0125]\d{8}$/.test(digits)) return digits.slice(4);
+
+  if (hasPlus || has00) {
+    const e164 = has00 ? digits.slice(2) : digits;
+    if (/^[1-9]\d{7,14}$/.test(e164)) {
+      return '+' + e164;
+    }
+  }
+  return digits;
+}
+
+function isValidPhone(raw: unknown): boolean {
+  const norm = normalizePhone(raw);
+  return /^01[0125]\d{8}$/.test(norm) || /^\+[1-9]\d{7,14}$/.test(norm);
+}
+
+const phoneOk = isValidPhone;
 
 function validateHttpsUrl(raw: unknown): string {
   const s = String(raw ?? '').trim();
@@ -186,11 +223,11 @@ Deno.serve(async (req: Request) => {
     // -------------------------------------------------------------------------
     if (action === 'add_student') {
       const name = String(body.name || '').trim().replace(/\s+/g, ' ');
-      const phone = nd(body.phone).replace(/\D/g, '');
+      const phone = normalizePhone(body.phone);
       const classId = String(body.class_id || '').trim();
       if (!canAccessClass(ctx, classId)) return json({ ok: false, msg: 'لا تملك صلاحية على هذه الفرقة' }, 403);
       if (name.split(' ').length < 2) return json({ ok: false, msg: 'اكتب الاسم ثنائياً على الأقل' });
-      if (!phoneOk(phone)) return json({ ok: false, msg: 'رقم الهاتف المصري غير صحيح' });
+      if (!isValidPhone(body.phone)) return json({ ok: false, msg: 'رقم الهاتف غير صحيح (أدخل رقماً مصرياً أو دولياً يبدأ بـ + أو 00)' });
 
       const { data: dupPhone } = await admin.from('students').select('seat, name').eq('phone', phone).maybeSingle();
       if (dupPhone) {
@@ -247,12 +284,12 @@ Deno.serve(async (req: Request) => {
 
       for (const r of rows) {
         const name = String(r?.name || '').trim().replace(/\s+/g, ' ');
-        const phone = nd(r?.phone).replace(/\D/g, '');
+        const phone = normalizePhone(r?.phone);
         if (name.split(' ').length < 2) {
           skipped.push({ name, phone, reason: 'الاسم ناقص' });
           continue;
         }
-        if (!phoneOk(phone)) {
+        if (!isValidPhone(r?.phone)) {
           skipped.push({ name, phone, reason: 'رقم هاتف غير صحيح' });
           continue;
         }
@@ -311,8 +348,9 @@ Deno.serve(async (req: Request) => {
       const patch: Record<string, unknown> = {};
       if (body.name !== undefined) patch.name = String(body.name).trim().replace(/\s+/g, ' ');
       if (body.phone !== undefined) {
-        const ph = nd(body.phone).replace(/\D/g, '');
-        if (ph && !phoneOk(ph)) return json({ ok: false, msg: 'رقم الهاتف غير صحيح' });
+        const rawPh = String(body.phone || '').trim();
+        const ph = normalizePhone(rawPh);
+        if (rawPh && !isValidPhone(rawPh)) return json({ ok: false, msg: 'رقم الهاتف غير صحيح' });
         patch.phone = ph;
       }
       if (body.class_id !== undefined && isAdmin(ctx)) patch.class_id = String(body.class_id);
@@ -753,7 +791,7 @@ Deno.serve(async (req: Request) => {
     // 7) ATTENDANCE (3-state + Quran/Tilawah oral evaluations)
     // -------------------------------------------------------------------------
     if (action === 'save_attendance') {
-      const sessionDate = String(body.session_date || new Date().toISOString().slice(0, 10));
+      const sessionDate = String(body.session_date || cairoTodayIso());
       const classId = String(body.class_id || '');
       const subjectId = String(body.subject_id || '');
       const note = String(body.note || '').trim();
@@ -879,7 +917,7 @@ Deno.serve(async (req: Request) => {
         return json({ ok: false, msg: 'لا تملك صلاحية رصد الدرجات لهذه المادة' }, 403);
       }
       const row = {
-        grade_date: String(g.grade_date || new Date().toISOString().slice(0, 10)),
+        grade_date: String(g.grade_date || cairoTodayIso()),
         class_id: String(g.class_id || ''),
         subject_id: subjectId,
         teacher_id: ctx.teacher_id,
@@ -1143,7 +1181,7 @@ Deno.serve(async (req: Request) => {
       if (s.role === 'owner' && ctx.role !== 'owner') {
         return json({ ok: false, msg: 'لا يمكن منح صلاحية مدير النظام إلا من المدير الحالي' }, 403);
       }
-      const phone = s.phone ? nd(s.phone).replace(/\D/g, '') : '';
+      const phone = s.phone ? normalizePhone(s.phone) : '';
       const { data: saved, error } = await admin
         .from('staff_users')
         .upsert({

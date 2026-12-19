@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { CalendarCheck2, HeartHandshake, Loader2, Save, ShieldCheck } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '@/lib/supabase';
+import { cairoTodayIso } from '@/lib/utils';
 import type { CoordinatorRosterRow, SubjectRow } from '@/lib/types';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -28,7 +29,7 @@ export function CoordinatorPanel({
 
   // Coordinator Attendance state (NO grades, NO mastery — pure attendance!)
   const [selectedSubjectId, setSelectedSubjectId] = useState<string>(subjects[0]?.subject_id || '');
-  const [sessionDate, setSessionDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [sessionDate, setSessionDate] = useState(() => cairoTodayIso());
   const [statuses, setStatuses] = useState<Record<number, 'present' | 'excused' | 'absent'>>({});
   const [savingAtt, setSavingAtt] = useState(false);
 

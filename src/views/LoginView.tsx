@@ -20,7 +20,7 @@ import { callAuthLogin, supabase } from '@/lib/supabase';
 import { copyToClipboard } from '@/lib/clipboard';
 import type { AuthProfile, ClassRow, StaffAssignment } from '@/lib/types';
 import { FONT_LABEL_AR, type FontSizeKey, type ThemeMode } from '@/lib/theme';
-import { nd, phoneOk } from '@/lib/utils';
+import { isValidPhone, nd, normalizePhone } from '@/lib/utils';
 import { setCachedPublicAppUrl, waLink, waShare } from '@/lib/whatsapp';
 import { openExternalUrl } from '@/lib/nativeLinks';
 import { Button } from '@/components/ui/button';
@@ -168,8 +168,8 @@ export function LoginView({
     if (regName.trim().split(/\s+/).length < 2) {
       errs.name = 'يرجى كتابة الاسم ثنائياً أو ثلاثياً على الأقل';
     }
-    if (!phoneOk(regPhone)) {
-      errs.phone = 'أدخل رقم هاتف مصري صحيح من 11 رقماً يبدأ بـ 01';
+    if (!isValidPhone(regPhone)) {
+      errs.phone = 'أدخل رقم هاتف مصري صحيح (مثل 010... أو +2010...) أو رقم دولي يبدأ بـ + أو 00';
     }
     if (errs.name || errs.phone) {
       setRegErrors(errs);
@@ -179,7 +179,7 @@ export function LoginView({
     setRegErrors({});
     setRegLoading(true);
     try {
-      const cleanRegPhone = nd(regPhone).replace(/\D/g, '');
+      const cleanRegPhone = normalizePhone(regPhone);
       const res = await callAuthLogin<{
         id?: string;
         auto_approved?: boolean;

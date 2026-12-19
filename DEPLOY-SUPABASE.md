@@ -18,8 +18,29 @@
 ## 2) النشر التلقائي وتنزيل تطبيق Android APK
 بمجرد رفع التعديلات (`git push origin main`) تعمل 3 مهام تلقائية في تبويب **Actions**:
 1. **`Deploy Academy PWA to GitHub Pages`**: يبني التطبيق وينشره تلقائياً على رابط GitHub Pages (قابل للتثبيت على أندرويد وآيفون كـ PWA ويعمل دون إنترنت).
-2. **`Build Android APK (Capacitor)`**: يبني ملف `app-debug.apk` تلقائياً في السحابة، ويمكنك تنزيله من أسفل صفحة التشغيل في **Artifacts → `ibn-masoud-academy-android-apk`** ومشاركته مع الطلاب للتثبيت المباشر.
+2. **`Build Android APK (Capacitor)`**: يبني ملف APK تلقائياً مع ترقيم متزايد (`versionCode` و`versionName`) وفحص إضافات Capacitor، ويرفعه كـ Artifact (باسم `ibn-masoud-academy-release-apk` عند إعداد التوقيع، أو `ibn-masoud-academy-android-apk` احتياطياً) وعلى رابط التحميل المباشر في GitHub Releases.
 3. **`Supabase Free-Tier Keepalive`**: يرسل إشارة خفيفة مرتين أسبوعياً لضمان عدم توقف مشروع Supabase المجاني.
+
+---
+
+## 2.5) إعداد التوقيع الرسمي للـ Release APK (Keystore — خطوة واحدة لحفظ التحديثات السلسة)
+عند تفعيل التوقيع الرسمي، تُبنى النسخة كـ **Signed Release APK** مما يسمح للطلاب بتحديث التطبيق مستقبلاً فوق النسخة القديمة بدون حذفها وبدون فقدان بياناتهم المحلية:
+
+1. **إنشاء ملف المفتاح محلياً (مرة واحدة فقط — احتفظ بنسخة احتياطية آمنة منه ولا ترفعه أبداً على GitHub):**
+   ```bash
+   keytool -genkeypair -v -storetype PKCS12 -keystore ibn-masoud-release.jks -alias ibnmasoud -keyalg RSA -keysize 2048 -validity 10000
+   ```
+2. **تحويل ملف المفتاح إلى نص Base64 (على PowerShell في ويندوز):**
+   ```powershell
+   [Convert]::ToBase64String([IO.File]::ReadAllBytes("ibn-masoud-release.jks")) | Set-Clipboard
+   ```
+3. **أضف الـ 4 أسرار التالية في GitHub (`Settings → Secrets and variables → Actions → New repository secret`):**
+   - `ANDROID_KEYSTORE_BASE64` ← النص المنسوخ من الخطوة السابقة.
+   - `ANDROID_KEYSTORE_PASSWORD` ← كلمة مرور الـ Keystore التي اخترتها.
+   - `ANDROID_KEY_ALIAS` ← الاسم المختصر للمفتاح (مثل `ibnmasoud`).
+   - `ANDROID_KEY_PASSWORD` ← كلمة مرور المفتاح (عادةً نفس كلمة مرور الـ Keystore).
+4. في أول تشغيل تالٍ لـ **`Build Android APK (Capacitor)`** سيكتشف GitHub Actions الأسرار الأربعة تلقائياً ويُصدر `ibn-masoud-academy-release-apk` موقّعاً وجاهزاً للإطلاق!
+> ملفات `*.jks` و`*.keystore` و`keystore.properties` مضافة تلقائياً إلى `.gitignore` لمنع رفعها بالخطأ.
 
 ---
 

@@ -61,13 +61,186 @@ jobs:
             cp public/icons/icon-512.png "android/app/src/main/res/$dir/ic_launcher_foreground.png" || true
           done
 
-      - name: Assemble Android APK
+      - name: Verify capacitor.plugins.json is populated (Fail-Fast Gate)
+        run: |
+          node -e '
+            const fs = require("fs");
+            const p = "android/app/src/main/assets/capacitor.plugins.json";
+            if (!fs.existsSync(p)) {
+              console.error("FATAL: capacitor.plugins.json is missing!");
+              process.exit(1);
+            }
+            const plugins = JSON.parse(fs.readFileSync(p, "utf8"));
+            if (!Array.isArray(plugins) || plugins.length === 0) {
+              console.error("FATAL: capacitor.plugins.json is empty ([]). Native plugins failed to sync!");
+              process.exit(1);
+            }
+            console.log(`Verified ${plugins.length} native Capacitor plugins:`, plugins.map((x) => x.pkg).join(", "));
+          '
+
+      - name: Patch AndroidManifest.xml (adjustResize, POST_NOTIFICATIONS, Android 11+ queries)
+        run: |
+          node -e '
+            const fs = require("fs");
+            const manifestPath = "android/app/src/main/AndroidManifest.xml";
+            let xml = fs.readFileSync(manifestPath, "utf8");
+
+            // 1) Ensure android:windowSoftInputMode="adjustResize" on MainActivity
+            if (/android:windowSoftInputMode=/.test(xml)) {
+              xml = xml.replace(/android:windowSoftInputMode="[^"]*"/, "android:windowSoftInputMode=\"adjustResize\"");
+            } else {
+              xml = xml.replace(
+                /(<activity\b[^>]*android:name="\.MainActivity")/,
+                "$1\n            android:windowSoftInputMode=\"adjustResize\""
+              );
+            }
+
+            // 2) Ensure POST_NOTIFICATIONS permission (Android 13+)
+            if (!xml.includes("android.permission.POST_NOTIFICATIONS")) {
+              xml = xml.replace(
+                "</manifest>",
+                "    <uses-permission android:name=\"android.permission.POST_NOTIFICATIONS\" />\n</manifest>"
+              );
+            }
+
+            // 3) Ensure <queries> block for https, tel, and whatsapp (Android 11+ package visibility)
+            if (!xml.includes("<queries>")) {
+              const queriesBlock = [
+                "    <queries>",
+                "        <package android:name=\"com.whatsapp\" />",
+                "        <package android:name=\"com.whatsapp.w4b\" />",
+                "        <intent>",
+                "            <action android:name=\"android.intent.action.VIEW\" />",
+                "            <data android:scheme=\"https\" />",
+                "        </intent>",
+                "        <intent>",
+                "            <action android:name=\"android.intent.action.DIAL\" />",
+                "            <data android:scheme=\"tel\" />",
+                "        </intent>",
+                "        <intent>",
+                "            <action android:name=\"android.intent.action.VIEW\" />",
+                "            <data android:scheme=\"tel\" />",
+                "        </intent>",
+                "        <intent>",
+                "            <action android:name=\"android.intent.action.VIEW\" />",
+                "            <data android:scheme=\"whatsapp\" />",
+                "        </intent>",
+                "    </queries>",
+                "</manifest>"
+              ].join("\n");
+              xml = xml.replace("</manifest>", queriesBlock);
+            }
+
+            fs.writeFileSync(manifestPath, xml, "utf8");
+            console.log("AndroidManifest.xml patched idempotently.");
+          '
+
+      - name: Auto-Bump Android versionCode & versionName
+        id: version
+        env:
+          RUN_NUMBER: ${{ github.run_number }}
+        run: |
+          node -e '
+            const fs = require("fs");
+            const pkg = JSON.parse(fs.readFileSync("package.json", "utf8"));
+            const runNum = Number(process.env.RUN_NUMBER || 1);
+            const versionCode = 100 + runNum;
+            const versionName = `${pkg.version || "4.0.0"}+${runNum}`;
+            const gradlePath = "android/app/build.gradle";
+            let gradle = fs.readFileSync(gradlePath, "utf8");
+            gradle = gradle.replace(/versionCode\s+\d+/, `versionCode ${versionCode}`);
+            gradle = gradle.replace(/versionName\s+"[^"]*"/, `versionName "${versionName}"`);
+            fs.writeFileSync(gradlePath, gradle, "utf8");
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, `version_code=${versionCode}\nversion_name=${versionName}\n`);
+            console.log(`Updated build.gradle -> versionCode=${versionCode}, versionName=${versionName}`);
+          '
+
+      - name: Configure Release Signing (or Graceful Debug Fallback)
+        id: signing
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ] && [ -n "$ANDROID_KEYSTORE_PASSWORD" ] && [ -n "$ANDROID_KEY_ALIAS" ] && [ -n "$ANDROID_KEY_PASSWORD" ]; then
+            echo "Release signing secrets detected — configuring signed release build."
+            printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '\r\n ' | base64 --decode > android/app/release-keystore.jks
+            test -s android/app/release-keystore.jks
+            keytool -list -keystore android/app/release-keystore.jks -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias "$ANDROID_KEY_ALIAS" >/dev/null
+            echo "Verified keystore & alias cleanly with keytool."
+            node -e '
+              const fs = require("fs");
+              const gradlePath = "android/app/build.gradle";
+              let gradle = fs.readFileSync(gradlePath, "utf8");
+              if (!gradle.includes("signingConfigs")) {
+                // 1) Inject signingConfig into buildTypes.release BEFORE adding signingConfigs.release
+                const releaseRe = /(buildTypes\s*\{\s*\r?\n\s*release\s*\{)/;
+                if (!releaseRe.test(gradle)) {
+                  console.error("FATAL: Could not locate buildTypes.release block in build.gradle");
+                  process.exit(1);
+                }
+                gradle = gradle.replace(releaseRe, "$1\n            signingConfig signingConfigs.release");
+
+                // 2) Inject signingConfigs right before buildTypes
+                const signingBlock = [
+                  "    signingConfigs {",
+                  "        release {",
+                  "            storeFile file(\"release-keystore.jks\")",
+                  "            storePassword System.getenv(\"ANDROID_KEYSTORE_PASSWORD\")",
+                  "            keyAlias System.getenv(\"ANDROID_KEY_ALIAS\")",
+                  "            keyPassword System.getenv(\"ANDROID_KEY_PASSWORD\")",
+                  "        }",
+                  "    }",
+                  "    buildTypes {"
+                ].join("\n");
+                if (!gradle.includes("    buildTypes {")) {
+                  console.error("FATAL: Could not locate buildTypes block in build.gradle");
+                  process.exit(1);
+                }
+                gradle = gradle.replace("    buildTypes {", signingBlock);
+                fs.writeFileSync(gradlePath, gradle, "utf8");
+                console.log("Injected signingConfigs.release cleanly into android/app/build.gradle");
+              }
+            '
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::Release Keystore secrets (ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD) are not set yet — building Debug APK as fallback."
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Assemble Signed Release APK
+        if: steps.signing.outputs.signed == 'true'
+        working-directory: android
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease
+
+      - name: Assemble Debug Fallback APK
+        if: steps.signing.outputs.signed != 'true'
         working-directory: android
         run: |
           chmod +x gradlew
           ./gradlew assembleDebug
 
-      - name: Upload Ready-to-Install APK Artifact
+      - name: Cleanup Temporary Keystore
+        if: always()
+        run: rm -f android/app/release-keystore.jks android/keystore.properties
+
+      - name: Upload Signed Release APK Artifact
+        if: steps.signing.outputs.signed == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ibn-masoud-academy-release-apk
+          path: android/app/build/outputs/apk/release/app-release.apk
+          retention-days: 30
+
+      - name: Upload Debug Fallback APK Artifact
+        if: steps.signing.outputs.signed != 'true'
         uses: actions/upload-artifact@v4
         with:
           name: ibn-masoud-academy-android-apk
@@ -77,13 +250,23 @@ jobs:
       - name: Publish Direct Download Release (APK)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          IS_SIGNED: ${{ steps.signing.outputs.signed }}
+          VERSION_CODE: ${{ steps.version.outputs.version_code }}
+          VERSION_NAME: ${{ steps.version.outputs.version_name }}
         run: |
-          cp android/app/build/outputs/apk/debug/app-debug.apk ibn-masoud-academy.apk
+          if [ "$IS_SIGNED" = "true" ]; then
+            cp android/app/build/outputs/apk/release/app-release.apk ibn-masoud-academy.apk
+            NOTES="أحدث نسخة رسمية موقّعة (Signed Release APK) — الإصدار ${VERSION_NAME} (versionCode: ${VERSION_CODE}) — جاهزة للتثبيت المباشر على هواتف أندرويد."
+          else
+            cp android/app/build/outputs/apk/debug/app-debug.apk ibn-masoud-academy.apk
+            NOTES="أحدث نسخة تجريبية (Debug APK) — الإصدار ${VERSION_NAME} (versionCode: ${VERSION_CODE}) — جاهزة للتثبيت المباشر على هواتف أندرويد."
+          fi
           if gh release view latest >/dev/null 2>&1; then
             gh release upload latest ibn-masoud-academy.apk --clobber
+            gh release edit latest --notes "$NOTES"
           else
             gh release create latest ibn-masoud-academy.apk \
               --title "أكاديمية ابن مسعود للعلوم الشرعية (Android APK)" \
-              --notes "أحدث نسخة جاهزة للتثبيت المباشر على هواتف أندرويد." \
+              --notes "$NOTES" \
               --latest
           fi

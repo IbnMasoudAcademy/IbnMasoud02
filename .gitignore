@@ -14,4 +14,7 @@ reference-v2/
 *.zip
 *.xlsx
 *.apk
+*.jks
+*.keystore
+keystore.properties
 START-PROMPT-FOR-NEW-CHAT.txt
