@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ims-academy-v41-shell';
+const CACHE_NAME = 'ims-academy-v42-shell';
 const SHELL_URLS = [
   './',
   './index.html',
@@ -30,6 +30,12 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   const { request } = event;
   const url = new URL(request.url);
+
+  // Self-Hosted OTA endpoints (/ota/version.json, /ota/bundle.zip): strictly Network Only —
+  // NEVER intercept or cache OTA metadata or bundles in Service Worker.
+  if (url.pathname.includes('/ota/')) {
+    return;
+  }
 
   // Supabase API / Auth / Edge Functions / Storage: strictly Network Only —
   // NEVER fall back to ./index.html; return clean 503 JSON when offline.

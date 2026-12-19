@@ -12,6 +12,11 @@ const config: CapacitorConfig = {
     backgroundColor: '#0F5132',
   },
   plugins: {
+    CapacitorUpdater: {
+      autoUpdate: false,
+      resetWhenUpdate: true,
+      statsUrl: '',
+    },
     Keyboard: {
       resize: 'body',
       resizeOnFullScreen: true,

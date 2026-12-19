@@ -40,10 +40,26 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Compute App & OTA Version
+        id: version
+        env:
+          RUN_NUMBER: ${{ github.run_number }}
+        run: |
+          node -e '
+            const fs = require("fs");
+            const pkg = JSON.parse(fs.readFileSync("package.json", "utf8"));
+            const runNum = Number(process.env.RUN_NUMBER || 1);
+            const versionCode = 100 + runNum;
+            const versionName = `${pkg.version || "4.2.0"}+${runNum}`;
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, `version_code=${versionCode}\nversion_name=${versionName}\n`);
+            console.log(`Computed versionCode=${versionCode}, versionName=${versionName}`);
+          '
+
       - name: Build Web Bundle
         env:
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+          VITE_OTA_VERSION: ${{ steps.version.outputs.version_name }}
         run: npm run build
 
       - name: Initialize & Sync Capacitor Android
@@ -75,7 +91,19 @@ jobs:
               console.error("FATAL: capacitor.plugins.json is empty ([]). Native plugins failed to sync!");
               process.exit(1);
             }
-            console.log(`Verified ${plugins.length} native Capacitor plugins:`, plugins.map((x) => x.pkg).join(", "));
+            const pkgs = plugins.map((x) => x.pkg);
+            if (!pkgs.includes("@capgo/capacitor-updater")) {
+              console.error("FATAL: @capgo/capacitor-updater is missing from capacitor.plugins.json! Found:", pkgs.join(", "));
+              process.exit(1);
+            }
+            const cfgPath = "android/app/src/main/assets/capacitor.config.json";
+            const cfg = JSON.parse(fs.readFileSync(cfgPath, "utf8"));
+            const updaterCfg = cfg?.plugins?.CapacitorUpdater;
+            if (!updaterCfg || updaterCfg.autoUpdate !== false || updaterCfg.resetWhenUpdate !== true) {
+              console.error("FATAL: CapacitorUpdater config mismatch in capacitor.config.json:", updaterCfg);
+              process.exit(1);
+            }
+            console.log(`Verified ${plugins.length} native Capacitor plugins (including @capgo/capacitor-updater):`, pkgs.join(", "));
           '
 
       - name: Patch AndroidManifest.xml (adjustResize, POST_NOTIFICATIONS, Android 11+ queries)
@@ -135,23 +163,20 @@ jobs:
             console.log("AndroidManifest.xml patched idempotently.");
           '
 
-      - name: Auto-Bump Android versionCode & versionName
-        id: version
+      - name: Apply Android versionCode & versionName
         env:
-          RUN_NUMBER: ${{ github.run_number }}
+          VERSION_CODE: ${{ steps.version.outputs.version_code }}
+          VERSION_NAME: ${{ steps.version.outputs.version_name }}
         run: |
           node -e '
             const fs = require("fs");
-            const pkg = JSON.parse(fs.readFileSync("package.json", "utf8"));
-            const runNum = Number(process.env.RUN_NUMBER || 1);
-            const versionCode = 100 + runNum;
-            const versionName = `${pkg.version || "4.0.0"}+${runNum}`;
+            const versionCode = Number(process.env.VERSION_CODE || 101);
+            const versionName = process.env.VERSION_NAME || "4.2.0+1";
             const gradlePath = "android/app/build.gradle";
             let gradle = fs.readFileSync(gradlePath, "utf8");
             gradle = gradle.replace(/versionCode\s+\d+/, `versionCode ${versionCode}`);
             gradle = gradle.replace(/versionName\s+"[^"]*"/, `versionName "${versionName}"`);
             fs.writeFileSync(gradlePath, gradle, "utf8");
-            fs.appendFileSync(process.env.GITHUB_OUTPUT, `version_code=${versionCode}\nversion_name=${versionName}\n`);
             console.log(`Updated build.gradle -> versionCode=${versionCode}, versionName=${versionName}`);
           '
 

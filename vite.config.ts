@@ -1,10 +1,20 @@
+import fs from 'node:fs';
 import path from 'node:path';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 
+const pkg = JSON.parse(
+  fs.readFileSync(path.resolve(__dirname, './package.json'), 'utf-8')
+) as { version?: string };
+
+const appOtaVersion = (process.env.VITE_OTA_VERSION || pkg.version || '4.2.0').trim();
+
 export default defineConfig({
   base: './',
+  define: {
+    __APP_OTA_VERSION__: JSON.stringify(appOtaVersion),
+  },
   plugins: [react(), tailwindcss()],
   resolve: {
     alias: {

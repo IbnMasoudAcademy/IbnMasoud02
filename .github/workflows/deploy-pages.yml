@@ -30,11 +30,66 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Compute OTA Release Version
+        id: ota
+        env:
+          RUN_NUMBER: ${{ github.run_number }}
+        run: |
+          node -e '
+            const fs = require("fs");
+            const pkg = JSON.parse(fs.readFileSync("package.json", "utf8"));
+            const runNum = Number(process.env.RUN_NUMBER || 1);
+            const version = `${pkg.version || "4.2.0"}+${runNum}`;
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, `version=${version}\n`);
+            console.log(`Computed VITE_OTA_VERSION=${version}`);
+          '
+
       - name: Typecheck & Build Vite PWA
         env:
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+          VITE_OTA_VERSION: ${{ steps.ota.outputs.version }}
         run: npm run build
+
+      - name: Package Self-Hosted OTA Bundle & Manifest
+        env:
+          OTA_VERSION: ${{ steps.ota.outputs.version }}
+          # Bump MIN_NATIVE_VERSION_CODE only when a future release requires new native Android plugins/code
+          MIN_NATIVE_VERSION_CODE: "104"
+        run: |
+          rm -rf dist/ota /tmp/bundle.zip
+          (cd dist && zip -r -q /tmp/bundle.zip . -x "ota/*" "ota" "./ota/*" "./ota")
+
+          # Fail-fast verification: index.html MUST be at zip root and ota/ MUST NOT be packaged inside
+          if ! unzip -Z1 /tmp/bundle.zip | grep -qx "index.html"; then
+            echo "FATAL: index.html is missing at root of /tmp/bundle.zip!"
+            unzip -l /tmp/bundle.zip | head -n 30
+            exit 1
+          fi
+          if unzip -Z1 /tmp/bundle.zip | grep -qE "^ota(/|$)"; then
+            echo "FATAL: ota/ directory was accidentally included inside /tmp/bundle.zip!"
+            exit 1
+          fi
+
+          mkdir -p dist/ota
+          mv /tmp/bundle.zip dist/ota/bundle.zip
+
+          node -e '
+            const fs = require("fs");
+            const version = process.env.OTA_VERSION;
+            const minNativeVersionCode = Number(process.env.MIN_NATIVE_VERSION_CODE || 104);
+            const manifest = {
+              version,
+              bundleUrl: "https://ibnmasoudacademy.github.io/IbnMasoud02/ota/bundle.zip",
+              minNativeVersionCode,
+              apkUrl: "https://github.com/IbnMasoudAcademy/IbnMasoud02/releases/download/latest/ibn-masoud-academy.apk",
+              releasedAt: new Date().toISOString(),
+              notes: "تحديث وتحسينات جديدة في منصة أكاديمية ابن مسعود",
+            };
+            fs.writeFileSync("dist/ota/version.json", JSON.stringify(manifest, null, 2) + "\n", "utf8");
+            const zipSize = fs.statSync("dist/ota/bundle.zip").size;
+            console.log(`Generated dist/ota/version.json (${version}) and dist/ota/bundle.zip (${zipSize} bytes)`);
+          '
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3

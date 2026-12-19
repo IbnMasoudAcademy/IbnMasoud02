@@ -1,6 +1,6 @@
 {
   "name": "ibn-masoud-academy",
-  "version": "4.0.0",
+  "version": "4.2.0",
   "private": true,
   "type": "module",
   "description": "منصة أكاديمية ابن مسعود للعلوم الشرعية — React + TypeScript + Tailwind + Shadcn + Magic UI + Supabase + Capacitor",
@@ -25,6 +25,7 @@
     "@capacitor/local-notifications": "^7.0.7",
     "@capacitor/share": "^7.0.4",
     "@capacitor/status-bar": "^7.0.6",
+    "@capgo/capacitor-updater": "^7.54.12",
     "@fontsource/ibm-plex-sans-arabic": "^5.3.1",
     "@fontsource/readex-pro": "^5.3.1",
     "@radix-ui/react-dialog": "^1.1.14",

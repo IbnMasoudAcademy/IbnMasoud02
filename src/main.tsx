@@ -9,7 +9,12 @@ import '@fontsource/readex-pro/500.css';
 import '@fontsource/readex-pro/600.css';
 import '@fontsource/readex-pro/700.css';
 import App from './App';
+import { notifyOtaAppReady } from '@/lib/otaUpdater';
 import './index.css';
+
+// CRITICAL Anti-Brick Rollback signal: notify @capgo/capacitor-updater immediately on native boot
+// BEFORE any network requests so healthy OTA bundles confirm startup within the 10s rollback window.
+notifyOtaAppReady();
 
 // Strictly disable Service Worker inside native Capacitor (Android/iOS) WebView;
 // register Offline-First PWA Service Worker ONLY in production web builds.

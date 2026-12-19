@@ -126,6 +126,7 @@ interface StudentAppProps {
   fontSize: FontSizeKey;
   onCycleFontSize: () => void;
   onLogout: () => void;
+  onTimedExamActiveChange?: (active: boolean) => void;
 }
 
 export function StudentApp({
@@ -139,6 +140,7 @@ export function StudentApp({
   fontSize,
   onCycleFontSize,
   onLogout,
+  onTimedExamActiveChange,
 }: StudentAppProps) {
   const effectiveClassId = previewClassId || profile.class_id || 'prep';
   const seat = profile.seat || 0;
@@ -194,6 +196,15 @@ export function StudentApp({
     setActivePractice({ sessionId: practiceSessionSeqRef.current, title, items });
   }, []);
   const [activeTimedExam, setActiveTimedExam] = useState<ExamRow | null>(null);
+
+  // Notify root App.tsx whenever a timed exam is running so OTA updater never reloads mid-exam
+  useEffect(() => {
+    const active = Boolean(activeTimedExam);
+    onTimedExamActiveChange?.(active);
+    return () => {
+      onTimedExamActiveChange?.(false);
+    };
+  }, [activeTimedExam, onTimedExamActiveChange]);
   const [reviewExamData, setReviewExamData] = useState<{
     exam: ExamRow;
     attempt: ExamAttemptRow | null;

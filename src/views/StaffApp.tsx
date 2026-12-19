@@ -85,6 +85,7 @@ interface StaffAppProps {
   fontSize: FontSizeKey;
   onCycleFontSize: () => void;
   onLogout: () => void;
+  onTimedExamActiveChange?: (active: boolean) => void;
 }
 
 export function StaffApp({
@@ -95,6 +96,7 @@ export function StaffApp({
   fontSize,
   onCycleFontSize,
   onLogout,
+  onTimedExamActiveChange,
 }: StaffAppProps) {
   const isSupervisorOrAdmin = ['owner', 'general_supervisor', 'class_supervisor'].includes(profile.role);
 
@@ -488,6 +490,7 @@ export function StaffApp({
           fontSize={fontSize}
           onCycleFontSize={onCycleFontSize}
           onLogout={onLogout}
+          onTimedExamActiveChange={onTimedExamActiveChange}
         />
       </Suspense>
     );
