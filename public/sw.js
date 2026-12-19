@@ -1,9 +1,19 @@
-const CACHE_NAME = 'ims-academy-v4-shell';
-const SHELL_URLS = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/logo-transparent.png'];
+const CACHE_NAME = 'ims-academy-v41-shell';
+const SHELL_URLS = [
+  './',
+  './index.html',
+  './manifest.webmanifest',
+  './icons/icon-192.png',
+  './icons/icon-512.png',
+  './icons/logo-transparent.png',
+];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(SHELL_URLS)).catch(() => undefined)
+    caches
+      .open(CACHE_NAME)
+      .then((cache) => cache.addAll(SHELL_URLS))
+      .catch(() => undefined)
   );
   self.skipWaiting();
 });
@@ -19,20 +29,31 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   const { request } = event;
-  if (request.method !== 'GET') return;
   const url = new URL(request.url);
 
-  // Never cache Supabase Auth / Edge Function mutations
-  if (url.hostname.includes('supabase.co') && (url.pathname.includes('/auth/') || url.pathname.includes('/functions/'))) {
+  // Supabase API / Auth / Edge Functions / Storage: strictly Network Only —
+  // NEVER fall back to ./index.html; return clean 503 JSON when offline.
+  if (url.hostname.includes('supabase.co')) {
+    event.respondWith(
+      fetch(request).catch(
+        () =>
+          new Response(JSON.stringify({ error: 'offline' }), {
+            status: 503,
+            headers: { 'Content-Type': 'application/json; charset=utf-8' },
+          })
+      )
+    );
     return;
   }
 
-  // Network-first for HTML & API reads, falling back to cache when offline
-  if (request.mode === 'navigate' || url.hostname.includes('supabase.co')) {
+  if (request.method !== 'GET') return;
+
+  // Same-origin document navigations ONLY: network-first with ./index.html fallback
+  if (request.mode === 'navigate' && url.origin === self.location.origin) {
     event.respondWith(
       fetch(request)
         .then((res) => {
-          if (res.ok && request.mode === 'navigate') {
+          if (res.ok) {
             const copy = res.clone();
             caches.open(CACHE_NAME).then((c) => c.put(request, copy)).catch(() => undefined);
           }
@@ -43,19 +64,21 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Stale-while-revalidate for static assets & fonts
-  event.respondWith(
-    caches.match(request).then((cached) => {
-      const fetchPromise = fetch(request)
-        .then((res) => {
-          if (res.ok && res.type !== 'opaque') {
-            const copy = res.clone();
-            caches.open(CACHE_NAME).then((c) => c.put(request, copy)).catch(() => undefined);
-          }
-          return res;
-        })
-        .catch(() => cached);
-      return cached || fetchPromise;
-    })
-  );
+  // Same-origin static assets (JS, CSS, local fonts, icons): stale-while-revalidate (no HTML fallback)
+  if (url.origin === self.location.origin) {
+    event.respondWith(
+      caches.match(request).then((cached) => {
+        const fetchPromise = fetch(request)
+          .then((res) => {
+            if (res.ok && res.type !== 'opaque') {
+              const copy = res.clone();
+              caches.open(CACHE_NAME).then((c) => c.put(request, copy)).catch(() => undefined);
+            }
+            return res;
+          })
+          .catch(() => cached || Response.error());
+        return cached || fetchPromise;
+      })
+    );
+  }
 });

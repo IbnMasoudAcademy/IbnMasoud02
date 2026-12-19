@@ -102,6 +102,10 @@ h1, h2, h3, h4, .font-heading {
 }
 
 /* Safe area padding helpers for mobile PWA / Android Capacitor */
+.safe-top {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
 .safe-bottom {
   padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
 }

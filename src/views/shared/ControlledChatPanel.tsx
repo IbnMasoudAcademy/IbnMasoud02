@@ -24,6 +24,8 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { callStaffAction, supabase } from '@/lib/supabase';
+import { useAppResume } from '@/lib/useAppResume';
+import { scrollInputIntoView } from '@/lib/nativeAndroid';
 import type {
   AuthProfile,
   ChannelSettingsRow,
@@ -114,6 +116,7 @@ export function ControlledChatPanel({
   const [settings, setSettings] = useState<ChannelSettingsRow | null>(null);
   const [unreadByChannel, setUnreadByChannel] = useState<Record<string, number>>({});
   const [showPinnedExpanded, setShowPinnedExpanded] = useState(true);
+  const [rtReconnectKey, setRtReconnectKey] = useState(0);
 
   // Filters (Staff)
   const [staffFilter, setStaffFilter] = useState<'all' | 'unread' | 'needs_reply'>('all');
@@ -299,11 +302,11 @@ export function ControlledChatPanel({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeChannelKey]);
 
-  // Supabase Realtime for BOTH messages & channel_settings!
+  // Supabase Realtime for BOTH messages & channel_settings (re-subscribes on app resume!)
   useEffect(() => {
     if (!activeChannelKey) return;
     const ch = supabase
-      .channel(`ims_chat_rt_${activeChannelKey}`)
+      .channel(`ims_chat_rt_${activeChannelKey}_${rtReconnectKey}`)
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'messages', filter: `channel_key=eq.${activeChannelKey}` },
@@ -336,7 +339,17 @@ export function ControlledChatPanel({
     return () => {
       void supabase.removeChannel(ch);
     };
-  }, [activeChannelKey, markChannelRead]);
+  }, [activeChannelKey, markChannelRead, rtReconnectKey]);
+
+  // Auto-resync missed messages & re-bind Realtime channel when resuming from background or coming online
+  useAppResume(
+    useCallback(() => {
+      setRtReconnectKey((k) => k + 1);
+      void loadChannel();
+      void loadUnreadSummary();
+    }, [loadChannel, loadUnreadSummary]),
+    Boolean(activeChannelKey)
+  );
 
   // Send message via Server-Enforced RPC `public.send_chat_message`
   const handleSend = async (e: React.FormEvent) => {
@@ -999,6 +1012,7 @@ export function ControlledChatPanel({
                     className="min-h-[52px] text-base leading-relaxed resize-none"
                     value={draftBody}
                     onChange={(e) => setDraftBody(e.target.value)}
+                    onFocus={(e) => scrollInputIntoView(e.currentTarget)}
                     placeholder={isStaff ? 'اكتب رسالتك أو إجابتك للطلاب...' : 'اكتب سؤالك أو رسالتك بوضوح...'}
                     disabled={isPreview}
                   />

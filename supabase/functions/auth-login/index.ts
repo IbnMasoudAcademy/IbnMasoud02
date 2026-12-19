@@ -46,6 +46,35 @@ async function hashPin(pin: string, salt: string): Promise<string> {
   return toHex(bits);
 }
 
+function randomSalt(): string {
+  const bytes = new Uint8Array(16);
+  crypto.getRandomValues(bytes);
+  return toHex(bytes.buffer);
+}
+
+function generatePin(len = 4): string {
+  const lo = 10 ** (len - 1);
+  for (let k = 0; k < 500; k++) {
+    const p = String(lo + Math.floor(Math.random() * 9 * lo));
+    if (!/^(\d)\1+$/.test(p) && !'0123456789'.includes(p) && !'9876543210'.includes(p)) {
+      return p;
+    }
+  }
+  return String(lo + 2749).slice(0, len);
+}
+
+async function nextSeat(admin: ReturnType<typeof createClient>): Promise<number> {
+  const { data: setRow } = await admin.from('app_settings').select('value').eq('key', 'first_seat').maybeSingle();
+  const firstSeat = Math.max(100, Number(setRow?.value || 1001));
+  const { data: top } = await admin
+    .from('students')
+    .select('seat')
+    .order('seat', { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  return top?.seat ? Math.max(firstSeat, top.seat + 1) : firstSeat;
+}
+
 async function deriveAuthPassword(secret: string, email: string): Promise<string> {
   const enc = new TextEncoder();
   const key = await crypto.subtle.importKey(
@@ -433,6 +462,73 @@ Deno.serve(async (req: Request) => {
         if (existingStudent) {
           return json({ ok: false, msg: 'رقم الهاتف مسجل مسبقاً لطالب في الأكاديمية، تواصل مع الإدارة لاستعادة بياناتك' });
         }
+
+        // Check optional setting `auto_approve_students` (defaults to 'لا' — only auto-approves when explicitly 'نعم')
+        const { data: autoApproveSetting } = await admin
+          .from('app_settings')
+          .select('value')
+          .eq('key', 'auto_approve_students')
+          .maybeSingle();
+
+        if ((autoApproveSetting?.value || '').trim() === 'نعم') {
+          const seat = await nextSeat(admin);
+          const plainPin = generatePin(4);
+          const salt = randomSalt();
+          const pinHash = await hashPin(plainPin, salt);
+
+          const { error: stErr } = await admin.from('students').insert({
+            seat,
+            name,
+            phone,
+            class_id: classId,
+            is_active: true,
+            added_by: 'تسجيل ذاتي تلقائي',
+          });
+          if (stErr) throw stErr;
+
+          const { error: credErr } = await admin.from('auth_credentials').upsert({
+            account_type: 'student',
+            account_key: String(seat),
+            pin_hash: pinHash,
+            pin_salt: salt,
+            updated_at: new Date().toISOString(),
+          });
+          if (credErr) throw credErr;
+
+          await admin.from('registration_requests').insert({
+            request_type: 'student',
+            name,
+            phone,
+            class_id: classId,
+            subject_note: subjectNote,
+            notes,
+            status: 'approved',
+            reviewed_by: 'AUTO',
+            reviewed_at: new Date().toISOString(),
+            assigned_seat: seat,
+          });
+
+          await admin.from('notifications').insert({
+            recipient_type: 'staff',
+            recipient_id: 'admins',
+            class_id: classId,
+            kind: 'registration',
+            title: 'تسجيل طالب جديد (تفعيل تلقائي)',
+            body: `${name} — جلوس #${seat} (${phone})`,
+            target_tab: 'admin-requests',
+          });
+
+          return json({
+            ok: true,
+            auto_approved: true,
+            seat,
+            plain_pin: plainPin,
+            name,
+            phone,
+            class_id: classId,
+            msg: 'تم إنشاء حسابك وتفعيله فوراً! احتفظ برقم الجلوس والرقم السري الآن.',
+          });
+        }
       }
 
       const { data: inserted, error: insErr } = await admin
@@ -464,7 +560,10 @@ Deno.serve(async (req: Request) => {
 
       return json({
         ok: true,
+        auto_approved: false,
         id: inserted.id,
+        name,
+        phone,
         msg: 'تم استلام طلبك بنجاح، ستقوم إدارة الأكاديمية بمراجعته وإرسال بيانات الدخول على واتساب',
       });
     }

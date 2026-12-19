@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Award, CalendarCheck2, FileImage, Printer } from 'lucide-react';
 import { toast } from 'sonner';
 import { callSubmitExam } from '@/lib/supabase';
+import { buildCertificatePrintBody, printOrShareHtmlDocument } from '@/lib/nativePrint';
 import type {
   AttendanceRecordRow,
   AttendanceSessionRow,
@@ -77,6 +78,46 @@ export function StudentRecordsView({
   const totalSessions = sessions.length;
   const totalPresent = records.filter((r) => r.status === 'present').length;
   const globalAttPct = totalSessions > 0 ? Math.round((totalPresent / totalSessions) * 100) : 100;
+
+  const handlePrintCertificate = async () => {
+    try {
+      const completedAttempts = attempts.filter((a) => a.status !== 'started');
+      const rows = [
+        ...completedAttempts.map((a) => {
+          const ex = exams.find((e) => e.id === a.exam_id);
+          return {
+            label: ex?.title || 'امتحان مؤقت',
+            scoreText: `${a.score} / ${a.max_score}`,
+            pctText: `${a.pct}%`,
+          };
+        }),
+        ...manualGrades.map((g) => ({
+          label: `${g.kind}: ${g.title}`,
+          scoreText: `${g.score} / ${g.max_score}`,
+          pctText: `${g.max_score > 0 ? Math.round((g.score / g.max_score) * 100) : 0}%`,
+        })),
+      ];
+
+      const bodyHtml = buildCertificatePrintBody({
+        studentName: profile.name,
+        seat: profile.seat ?? '—',
+        classNameAr,
+        dateStr: formatArDateShort(new Date().toISOString()),
+        attendancePct: globalAttPct,
+        masteryPct: overallMasteryPct,
+        completedCount: completedAttempts.length + manualGrades.length,
+        rows,
+      });
+
+      await printOrShareHtmlDocument({
+        filename: `شهادة_${profile.seat || 'طالب'}.html`,
+        title: `شهادة وكشف درجات — ${profile.name}`,
+        bodyHtml,
+      });
+    } catch {
+      toast.error('تعذّر تجهيز ملف الطباعة — حاول مرة أخرى');
+    }
+  };
 
   return (
     <div className="space-y-4">
@@ -292,7 +333,7 @@ export function StudentRecordsView({
               <Button variant="outline" onClick={() => setCertOpen(false)}>
                 إغلاق
               </Button>
-              <Button onClick={() => window.print()}>
+              <Button onClick={() => void handlePrintCertificate()}>
                 <Printer className="h-4 w-4" />
                 <span>طباعة / حفظ PDF</span>
               </Button>

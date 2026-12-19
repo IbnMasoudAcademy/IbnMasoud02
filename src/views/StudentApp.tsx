@@ -1,6 +1,8 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Award,
+  Bell,
+  BellRing,
   BookOpen,
   Bookmark,
   Brain,
@@ -25,18 +27,18 @@ import {
   Trophy,
   Youtube,
 } from 'lucide-react';
-import {
-  Area,
-  AreaChart,
-  CartesianGrid,
-  ReferenceLine,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from 'recharts';
+import { Capacitor } from '@capacitor/core';
 import { toast } from 'sonner';
 import { callSubmitExam, supabase } from '@/lib/supabase';
+import { fetchStudentSubjectQuestions } from '@/lib/questionQueries';
+import { openExternalUrl } from '@/lib/nativeLinks';
+import {
+  isDailyStudyReminderEnabled,
+  scheduleExamReminderNotification,
+  toggleDailyStudyReminder,
+  useAndroidBackHandler,
+} from '@/lib/nativeAndroid';
+import { useAppResume } from '@/lib/useAppResume';
 import type {
   AttendanceRecordRow,
   AttendanceSessionRow,
@@ -101,6 +103,9 @@ import { PracticeSession } from './student/PracticeSession';
 import { TimedExamRunner } from './student/TimedExamRunner';
 import { StudentRecordsView } from './student/StudentRecordsView';
 
+const StudentMasteryChart = lazy(() =>
+  import('@/components/shared/StudentMasteryChart').then((m) => ({ default: m.StudentMasteryChart }))
+);
 const CoordinatorPanel = lazy(() =>
   import('./student/CoordinatorPanel').then((m) => ({ default: m.CoordinatorPanel }))
 );
@@ -191,6 +196,9 @@ export function StudentApp({
     typeof navigator !== 'undefined' && !navigator.onLine ? 'offline' : 'saved'
   );
   const [pendingSyncCount, setPendingSyncCount] = useState(0);
+  const [rtReconnectKey, setRtReconnectKey] = useState(0);
+  const [dailyReminderOn, setDailyReminderOn] = useState<boolean>(() => isDailyStudyReminderEnabled());
+  const examBackTapRef = useRef(0);
 
   const activeSubject = useMemo(
     () => subjects.find((s) => s.subject_id === activeSubjectId) || subjects[0] || null,
@@ -353,24 +361,15 @@ export function StudentApp({
       }
 
       try {
-        // Fetch paginated active subject questions (usually 200-800 rows per subject)
-        const [lesRes, mapRes, qRes] = await Promise.all([
+        // Fetch active subject questions across deterministic 1,000-row batches (no select('*'), no 1000/2500 cutoff)
+        const [lesRes, mapRes, qList] = await Promise.all([
           supabase.from('lessons').select('*').eq('subject_id', subjId).order('lesson_no'),
           supabase.from('mind_maps').select('*').eq('subject_id', subjId).order('lesson_no'),
-          supabase
-            .from('questions')
-            .select('*')
-            .eq('subject_id', subjId)
-            .eq('is_active', true)
-            .eq('is_reserve', false)
-            .eq('is_exam_only', false)
-            .order('lesson_no')
-            .limit(2500),
+          fetchStudentSubjectQuestions(subjId),
         ]);
 
         const lesList = (lesRes.data || []) as LessonRow[];
         const mapList = (mapRes.data || []) as MindMapRow[];
-        const qList = (qRes.data || []) as QuestionRow[];
 
         setLessons(lesList);
         setMindMaps(mapList);
@@ -421,10 +420,10 @@ export function StudentApp({
     }
   }, [activeSubjectId, effectiveClassId, loadSubjectBundle]);
 
-  // 3) Supabase Realtime Subscriptions (Notifications Bell, Messages, Global Banners)
+  // 3) Supabase Realtime Subscriptions (Notifications Bell, Global Banners — re-binds on app resume!)
   useEffect(() => {
     const channel = supabase
-      .channel(`ims_student_${effectiveClassId}_${seat}`)
+      .channel(`ims_student_${effectiveClassId}_${seat}_${rtReconnectKey}`)
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'notifications' }, (payload) => {
         const n = payload.new as NotificationRow;
         if (
@@ -432,7 +431,7 @@ export function StudentApp({
           (n.recipient_type === 'class' && n.recipient_id === effectiveClassId) ||
           (n.recipient_type === 'student' && n.recipient_id === String(seat))
         ) {
-          setNotifications((prev) => [n, ...prev]);
+          setNotifications((prev) => (prev.some((x) => x.id === n.id) ? prev : [n, ...prev]));
           toast.info(n.title, { description: n.body });
         }
       })
@@ -451,7 +450,68 @@ export function StudentApp({
     return () => {
       void supabase.removeChannel(channel);
     };
-  }, [effectiveClassId, seat]);
+  }, [effectiveClassId, seat, rtReconnectKey]);
+
+  // 4) Auto-resync on Android app resume / tab visibility / online reconnect (1.5s debounced)
+  useAppResume(
+    useCallback(async () => {
+      setRtReconnectKey((k) => k + 1);
+      await flushOfflineQueue();
+      const { data: missedNotifs } = await supabase
+        .from('notifications')
+        .select('*')
+        .order('created_at', { ascending: false })
+        .limit(30);
+      if (missedNotifs) setNotifications(missedNotifs as NotificationRow[]);
+      if (activeSubjectId) {
+        await loadSubjectBundle(activeSubjectId);
+      }
+    }, [activeSubjectId, flushOfflineQueue, loadSubjectBundle]),
+    !activeTimedExam
+  );
+
+  // 5) Android Hardware Back Button hierarchy (sub-views -> non-home tabs -> exam confirmation -> root exit)
+  useAndroidBackHandler(
+    useCallback(() => {
+      if (activeTimedExam) {
+        const now = Date.now();
+        if (now - examBackTapRef.current <= 2000) {
+          examBackTapRef.current = 0;
+          setActiveTimedExam(null);
+          toast.info('تم الخروج مؤقتاً من شاشة الامتحان — إجاباتك محفوظة محلياً');
+        } else {
+          examBackTapRef.current = now;
+          toast.warning('يوجد امتحان مؤقت جارٍ! اضغط رجوع مرة أخرى خلال ثانيتين للخروج (إجاباتك محفوظة محلياً)');
+        }
+        return true;
+      }
+      if (reviewExamData) {
+        setReviewExamData(null);
+        return true;
+      }
+      if (activePractice) {
+        setActivePractice(null);
+        return true;
+      }
+      if (selectedLessonNo !== null) {
+        setSelectedLessonNo(null);
+        return true;
+      }
+      if (selectedMapId !== null) {
+        setSelectedMapId(null);
+        return true;
+      }
+      if (tab !== 'home') {
+        setTab('home');
+        return true;
+      }
+      if (isPreview && onExitPreview) {
+        onExitPreview();
+        return true;
+      }
+      return false;
+    }, [activePractice, activeTimedExam, isPreview, onExitPreview, reviewExamData, selectedLessonNo, selectedMapId, tab])
+  );
 
   // Computed metrics for active subject
   const unlockedLessonSet = useMemo(
@@ -989,18 +1049,34 @@ export function StudentApp({
                           : 'أحسنت! أنهيت مراجعتك اليومية لهذه المادة'}
                       </p>
                     </div>
-                    <Button
-                      disabled={dailyData.queue.length === 0}
-                      onClick={() =>
-                        setActivePractice({
-                          title: `المراجعة اليومية — ${activeSubject?.short_name || ''}`,
-                          items: dailyData.queue,
-                        })
-                      }
-                    >
-                      <Play className="h-4 w-4" />
-                      <span>{dailyData.queue.length > 0 ? 'ابدأ الورد اليومي' : 'أنهيت اليوم'}</span>
-                    </Button>
+                    <div className="flex flex-wrap items-center gap-2">
+                      {Capacitor.isNativePlatform() && !isPreview && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant={dailyReminderOn ? 'gold' : 'outline'}
+                          onClick={async () => {
+                            const next = await toggleDailyStudyReminder(!dailyReminderOn);
+                            setDailyReminderOn(next);
+                          }}
+                        >
+                          {dailyReminderOn ? <BellRing className="h-4 w-4" /> : <Bell className="h-4 w-4" />}
+                          <span>{dailyReminderOn ? 'التذكير اليومي مفعّل' : 'تذكير يومي 8م'}</span>
+                        </Button>
+                      )}
+                      <Button
+                        disabled={dailyData.queue.length === 0}
+                        onClick={() =>
+                          setActivePractice({
+                            title: `المراجعة اليومية — ${activeSubject?.short_name || ''}`,
+                            items: dailyData.queue,
+                          })
+                        }
+                      >
+                        <Play className="h-4 w-4" />
+                        <span>{dailyData.queue.length > 0 ? 'ابدأ الورد اليومي' : 'أنهيت اليوم'}</span>
+                      </Button>
+                    </div>
                   </CardContent>
                 </Card>
 
@@ -1022,44 +1098,12 @@ export function StudentApp({
                           : 'لا توجد دروس متاحة حالياً في هذه المادة.'}
                       </p>
                     ) : (
-                      <div className="h-48 w-full" dir="ltr">
-                        <ResponsiveContainer width="100%" height="100%">
-                          <AreaChart data={masteryByLesson} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-                            <defs>
-                              <linearGradient id="masteryFill" x1="0" y1="0" x2="0" y2="1">
-                                <stop offset="5%" stopColor="#0F5132" stopOpacity={0.35} />
-                                <stop offset="95%" stopColor="#0F5132" stopOpacity={0.03} />
-                              </linearGradient>
-                            </defs>
-                            <CartesianGrid strokeDasharray="3 3" stroke="var(--line)" />
-                            <XAxis dataKey="label" tick={{ fontSize: 11, fill: 'var(--mut)' }} />
-                            <YAxis domain={[0, 100]} tick={{ fontSize: 11, fill: 'var(--mut)' }} />
-                            <Tooltip
-                              contentStyle={{
-                                backgroundColor: 'var(--card)',
-                                borderColor: 'var(--line)',
-                                borderRadius: 12,
-                                fontSize: 12,
-                                direction: 'rtl',
-                              }}
-                              formatter={(value: unknown) => [`${value}%`, 'الإتقان']}
-                            />
-                            <ReferenceLine
-                              y={Math.round((activeSubject?.mastery_goal || 0.8) * 100)}
-                              stroke="#C89B3C"
-                              strokeDasharray="5 5"
-                              label={{ value: 'الهدف 80%', position: 'insideTopRight', fill: '#C89B3C', fontSize: 10 }}
-                            />
-                            <Area
-                              type="monotone"
-                              dataKey="pct"
-                              stroke="#0F5132"
-                              strokeWidth={2.5}
-                              fill="url(#masteryFill)"
-                            />
-                          </AreaChart>
-                        </ResponsiveContainer>
-                      </div>
+                      <Suspense fallback={<div className="h-48 animate-pulse rounded-xl bg-muted" />}>
+                        <StudentMasteryChart
+                          data={masteryByLesson}
+                          goalPct={Math.round((activeSubject?.mastery_goal || 0.8) * 100)}
+                        />
+                      </Suspense>
                     )}
                   </CardContent>
                 </Card>
@@ -1173,11 +1217,10 @@ export function StudentApp({
                   <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
                     {/* 1. YouTube Playlist */}
                     {activeSubject.youtube_playlist_url ? (
-                      <a
-                        href={activeSubject.youtube_playlist_url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="flex items-center justify-between gap-2.5 rounded-2xl border border-red-500/30 bg-red-500/8 p-3.5 hover:bg-red-500/14 transition-colors"
+                      <button
+                        type="button"
+                        onClick={() => void openExternalUrl(activeSubject.youtube_playlist_url)}
+                        className="flex w-full items-center justify-between gap-2.5 rounded-2xl border border-red-500/30 bg-red-500/8 p-3.5 text-right hover:bg-red-500/14 transition-colors cursor-pointer"
                       >
                         <div className="flex items-center gap-2.5 min-w-0">
                           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-red-600 text-white">
@@ -1189,7 +1232,7 @@ export function StudentApp({
                           </div>
                         </div>
                         <ExternalLink className="h-4 w-4 shrink-0 text-red-600" />
-                      </a>
+                      </button>
                     ) : (
                       <div className="flex items-center gap-2.5 rounded-2xl border border-dashed border-border bg-muted/40 p-3.5 opacity-75">
                         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-muted text-muted-foreground">
@@ -1204,11 +1247,10 @@ export function StudentApp({
 
                     {/* 2. Course Book PDF */}
                     {activeSubject.book_url ? (
-                      <a
-                        href={activeSubject.book_url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="flex items-center justify-between gap-2.5 rounded-2xl border border-[var(--g)]/35 bg-[var(--g)]/10 p-3.5 hover:bg-[var(--g)]/16 transition-colors"
+                      <button
+                        type="button"
+                        onClick={() => void openExternalUrl(activeSubject.book_url)}
+                        className="flex w-full items-center justify-between gap-2.5 rounded-2xl border border-[var(--g)]/35 bg-[var(--g)]/10 p-3.5 text-right hover:bg-[var(--g)]/16 transition-colors cursor-pointer"
                       >
                         <div className="flex items-center gap-2.5 min-w-0">
                           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--g)] text-[var(--onG)]">
@@ -1220,7 +1262,7 @@ export function StudentApp({
                           </div>
                         </div>
                         <ExternalLink className="h-4 w-4 shrink-0 text-[var(--g)]" />
-                      </a>
+                      </button>
                     ) : (
                       <div className="flex items-center gap-2.5 rounded-2xl border border-dashed border-border bg-muted/40 p-3.5 opacity-75">
                         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-muted text-muted-foreground">
@@ -1235,11 +1277,10 @@ export function StudentApp({
 
                     {/* 3. NotebookLM Chat */}
                     {activeSubject.notebooklm_url ? (
-                      <a
-                        href={activeSubject.notebooklm_url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="flex items-center justify-between gap-2.5 rounded-2xl border border-[var(--gold)]/45 bg-[var(--partbg)]/60 p-3.5 hover:bg-[var(--partbg)] transition-colors"
+                      <button
+                        type="button"
+                        onClick={() => void openExternalUrl(activeSubject.notebooklm_url)}
+                        className="flex w-full items-center justify-between gap-2.5 rounded-2xl border border-[var(--gold)]/45 bg-[var(--partbg)]/60 p-3.5 text-right hover:bg-[var(--partbg)] transition-colors cursor-pointer"
                       >
                         <div className="flex items-center gap-2.5 min-w-0">
                           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--gold)] text-[#1D1500]">
@@ -1251,7 +1292,7 @@ export function StudentApp({
                           </div>
                         </div>
                         <ExternalLink className="h-4 w-4 shrink-0 text-[var(--part)]" />
-                      </a>
+                      </button>
                     ) : (
                       <div className="flex items-center gap-2.5 rounded-2xl border border-dashed border-border bg-muted/40 p-3.5 opacity-75">
                         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-muted text-muted-foreground">
@@ -1381,11 +1422,15 @@ export function StudentApp({
 
                             {/* Lesson PDF Handout */}
                             {les.pdf_url && (
-                              <Button variant="outline" size="sm" className="w-full" asChild>
-                                <a href={les.pdf_url} target="_blank" rel="noreferrer">
-                                  <FileText className="h-4 w-4 text-[var(--g)]" />
-                                  <span>تحميل / عرض ملزمة الدرس (PDF)</span>
-                                </a>
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                className="w-full"
+                                onClick={() => void openExternalUrl(les.pdf_url)}
+                              >
+                                <FileText className="h-4 w-4 text-[var(--g)]" />
+                                <span>تحميل / عرض ملزمة الدرس (PDF)</span>
                               </Button>
                             )}
                           </CardContent>
@@ -1809,9 +1854,22 @@ export function StudentApp({
                                 عرض التصحيح
                               </Button>
                             ) : !expired ? (
-                              <Button size="sm" onClick={() => setActiveTimedExam(ex)}>
-                                {att?.status === 'started' ? 'أكمل الامتحان' : 'ابدأ الامتحان'}
-                              </Button>
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                {Capacitor.isNativePlatform() && !isPreview && ex.deadline_at && (
+                                  <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="outline"
+                                    onClick={() => void scheduleExamReminderNotification(ex.id, ex.title, ex.deadline_at!)}
+                                  >
+                                    <Bell className="h-3.5 w-3.5" />
+                                    <span>ذكّرني</span>
+                                  </Button>
+                                )}
+                                <Button size="sm" onClick={() => setActiveTimedExam(ex)}>
+                                  {att?.status === 'started' ? 'أكمل الامتحان' : 'ابدأ الامتحان'}
+                                </Button>
+                              </div>
                             ) : null}
                           </CardContent>
                         </Card>

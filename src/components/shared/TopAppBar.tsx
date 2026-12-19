@@ -42,7 +42,7 @@ export function TopAppBar({
 
   return (
     <>
-      <header className="sticky top-0 z-40 border-b border-border bg-card/95 backdrop-blur-md no-print">
+      <header className="sticky top-0 z-40 border-b border-border bg-card/95 backdrop-blur-md safe-top no-print">
         {previewBadge && (
           <div className="flex flex-wrap items-center justify-between gap-2 bg-[var(--gold)] px-3 py-2 text-sm font-bold text-[#1D1500]">
             <div className="flex items-center gap-2">

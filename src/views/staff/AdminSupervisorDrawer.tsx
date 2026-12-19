@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import {
   ArrowLeftRight,
   BarChart3,
   Check,
   History,
+  KeyRound,
   Megaphone,
   Shield,
   Trash2,
@@ -11,16 +12,6 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  Legend,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from 'recharts';
 import { toast } from 'sonner';
 import { callStaffAction, supabase } from '@/lib/supabase';
 import type {
@@ -35,11 +26,15 @@ import type {
   SubjectRow,
 } from '@/lib/types';
 import { formatArDate, ROLE_LABEL_AR } from '@/lib/utils';
-import { buildWaMessage, waLink } from '@/lib/whatsapp';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Input, SelectNative } from '@/components/ui/input';
+import { CredentialsModal, type CredentialsPayload } from '@/components/shared/CredentialsModal';
+
+const AdminAnalyticsChart = lazy(() =>
+  import('@/components/shared/AdminAnalyticsChart').then((m) => ({ default: m.AdminAnalyticsChart }))
+);
 
 interface Props {
   profile: AuthProfile;
@@ -67,13 +62,10 @@ export function AdminSupervisorDrawer({
   const [auditLogs, setAuditLogs] = useState<AuditLogRow[]>([]);
   const [auditSearch, setAuditSearch] = useState('');
 
-  // Approved credential toast card
-  const [approvedInfo, setApprovedInfo] = useState<{
-    name: string;
-    phone: string;
-    code: string;
-    pin: string;
-  } | null>(null);
+  // Protected credentials modal (cannot dismiss by outside tap)
+  const [credentialsModal, setCredentialsModal] = useState<CredentialsPayload | null>(null);
+  const [autoApproveStudents, setAutoApproveStudents] = useState(false);
+  const [savingAutoApprove, setSavingAutoApprove] = useState(false);
 
   // Banner form
   const [bTitle, setBTitle] = useState('');
@@ -104,12 +96,14 @@ export function AdminSupervisorDrawer({
   const [toClass, setToClass] = useState('y1');
 
   const loadAdminData = async () => {
-    const [reqRes, banRes] = await Promise.all([
+    const [reqRes, banRes, setRes] = await Promise.all([
       supabase.from('registration_requests').select('*').order('created_at', { ascending: false }).limit(60),
       supabase.from('global_banners').select('*').order('created_at', { ascending: false }),
+      supabase.from('app_settings').select('value').eq('key', 'auto_approve_students').maybeSingle(),
     ]);
     setRequests((reqRes.data || []) as RegistrationRequestRow[]);
     setBanners((banRes.data || []) as GlobalBannerRow[]);
+    setAutoApproveStudents((setRes.data?.value || '').trim() === 'نعم');
 
     if (isAdmin) {
       const [stRes, asRes, logRes] = await Promise.all([
@@ -146,7 +140,9 @@ export function AdminSupervisorDrawer({
       return;
     }
     if (approve && res.plain_pin) {
-      setApprovedInfo({
+      setCredentialsModal({
+        title: reqRow.request_type === 'teacher' ? 'تم اعتماد المعلم وتفعيل الحساب' : 'تم قبول الطالب وتفعيل الحساب',
+        accountType: reqRow.request_type === 'teacher' ? 'staff' : 'student',
         name: res.name || reqRow.name,
         phone: res.phone || reqRow.phone,
         code: String(res.seat || res.teacher_id || ''),
@@ -158,6 +154,53 @@ export function AdminSupervisorDrawer({
     }
     void loadAdminData();
     onRefreshAll();
+  };
+
+  const handleToggleAutoApprove = async () => {
+    const nextVal = !autoApproveStudents;
+    setSavingAutoApprove(true);
+    try {
+      const res = await callStaffAction({
+        action: 'update_settings',
+        entries: { auto_approve_students: nextVal ? 'نعم' : 'لا' },
+      });
+      if (!res.ok) {
+        toast.error(res.msg || 'تعذّر حفظ الإعداد');
+        return;
+      }
+      setAutoApproveStudents(nextVal);
+      toast.success(
+        nextVal
+          ? 'تم تفعيل القبول التلقائي للطلاب الجدد'
+          : 'تم إيقاف القبول التلقائي — جميع الطلبات ستمر بمراجعة الإدارة'
+      );
+    } finally {
+      setSavingAutoApprove(false);
+    }
+  };
+
+  const handleResetStaffPin = async (st: StaffUserRow) => {
+    const res = await callStaffAction<{
+      teacher_id?: string;
+      name?: string;
+      phone?: string;
+      plain_pin?: string;
+    }>({
+      action: 'reset_staff_pin',
+      teacher_id: st.teacher_id,
+    });
+    if (!res.ok || !res.plain_pin) {
+      toast.error(res.msg || 'تعذّرت إعادة تعيين الرقم السري');
+      return;
+    }
+    setCredentialsModal({
+      title: 'تم توليد رقم سري جديد للكادر',
+      accountType: 'staff',
+      name: res.name || st.name,
+      phone: res.phone || st.phone,
+      code: res.teacher_id || st.teacher_id,
+      pin: res.plain_pin,
+    });
   };
 
   const handleCreateBanner = async (e: React.FormEvent) => {
@@ -195,7 +238,9 @@ export function AdminSupervisorDrawer({
       return;
     }
     if (res.plain_pin) {
-      setApprovedInfo({
+      setCredentialsModal({
+        title: 'تمت إضافة الكادر وتوليد الرقم السري',
+        accountType: 'staff',
         name: res.staff.name,
         phone: res.staff.phone,
         code: res.staff.teacher_id,
@@ -288,115 +333,89 @@ export function AdminSupervisorDrawer({
         )}
       </div>
 
-      {/* Newly Approved Account Credentials Card */}
-      {approvedInfo && (
-        <Card className="border-[var(--ok)] bg-[var(--okbg)]/70">
-          <CardContent className="p-4 space-y-2 text-xs">
-            <div className="flex items-center justify-between">
-              <span className="font-heading text-sm font-bold text-[var(--ok)]">
-                تم تفعيل الحساب بنجاح — {approvedInfo.name}
-              </span>
-              <Button size="sm" variant="ghost" onClick={() => setApprovedInfo(null)}>
-                إغلاق
-              </Button>
-            </div>
-            <div className="flex flex-wrap gap-3 text-sm font-extrabold tabular-nums">
-              <span>رقم الجلوس / الكود: {approvedInfo.code}</span>
-              <span>الرقم السري: {approvedInfo.pin}</span>
-            </div>
-            {approvedInfo.phone && (
-              <Button size="sm" asChild>
-                <a
-                  href={waLink(
-                    approvedInfo.phone,
-                    buildWaMessage('login', {
-                      name: approvedInfo.name,
-                      seat: approvedInfo.code,
-                      pin: approvedInfo.pin,
-                    })
-                  )}
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  إرسال بيانات الدخول على واتساب
-                </a>
-              </Button>
-            )}
-          </CardContent>
-        </Card>
-      )}
+      {/* Protected Credentials Modal (Registration Approval, New Staff, Reset Staff PIN) */}
+      <CredentialsModal credentials={credentialsModal} onClose={() => setCredentialsModal(null)} />
 
       {/* ==================== 1) REGISTRATION REQUESTS ==================== */}
       {section === 'requests' && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-sm">طلبات التسجيل الذاتي قيد المراجعة ({pendingRequests.length})</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-2.5">
-            {pendingRequests.length === 0 ? (
-              <p className="py-6 text-center text-xs text-muted-foreground">لا توجد طلبات تسجيل جديدة حالياً</p>
-            ) : (
-              pendingRequests.map((r) => (
-                <div key={r.id} className="rounded-2xl border border-border bg-muted/30 p-3.5 space-y-2">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                      <div className="flex items-center gap-1.5">
-                        <Badge variant={r.request_type === 'teacher' ? 'gold' : 'default'}>
-                          {r.request_type === 'teacher' ? 'معلم' : 'طالب'}
-                        </Badge>
-                        <span className="font-heading text-sm font-bold">{r.name}</span>
+        <div className="space-y-3">
+          {isAdmin && (
+            <Card className="border-border bg-muted/30">
+              <CardContent className="p-3.5 flex flex-wrap items-center justify-between gap-3">
+                <div className="min-w-0 flex-1 space-y-0.5">
+                  <div className="font-heading text-sm font-bold text-foreground">
+                    القبول التلقائي لتسجيل الطلاب الجدد
+                  </div>
+                  <p className="text-xs text-muted-foreground leading-relaxed">
+                    {autoApproveStudents
+                      ? 'مفعّل: يُنشأ رقم الجلوس والرقم السري للطالب فوراً عند التسجيل الذاتي بدون انتظار مراجعة.'
+                      : 'متوقف (الافتراضي والأكثر أماناً): تبقى طلبات الطلاب قيد المراجعة حتى تعتمدها الإدارة.'}
+                  </p>
+                </div>
+                <Button
+                  size="sm"
+                  variant={autoApproveStudents ? 'gold' : 'outline'}
+                  disabled={savingAutoApprove}
+                  onClick={() => void handleToggleAutoApprove()}
+                >
+                  {autoApproveStudents ? 'مفعّل (نعم)' : 'متوقف (لا)'}
+                </Button>
+              </CardContent>
+            </Card>
+          )}
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-sm">طلبات التسجيل الذاتي قيد المراجعة ({pendingRequests.length})</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-2.5">
+              {pendingRequests.length === 0 ? (
+                <p className="py-6 text-center text-xs text-muted-foreground">لا توجد طلبات تسجيل جديدة حالياً</p>
+              ) : (
+                pendingRequests.map((r) => (
+                  <div key={r.id} className="rounded-2xl border border-border bg-muted/30 p-3.5 space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <div className="flex items-center gap-1.5">
+                          <Badge variant={r.request_type === 'teacher' ? 'gold' : 'default'}>
+                            {r.request_type === 'teacher' ? 'معلم' : 'طالب'}
+                          </Badge>
+                          <span className="font-heading text-sm font-bold">{r.name}</span>
+                        </div>
+                        <div className="mt-0.5 text-xs text-muted-foreground tabular-nums">
+                          <span dir="ltr">{r.phone}</span> {r.class_id ? `• الفرقة: ${r.class_id}` : ''}{' '}
+                          {r.subject_note ? `• ${r.subject_note}` : ''}
+                        </div>
                       </div>
-                      <div className="mt-0.5 text-xs text-muted-foreground tabular-nums">
-                        {r.phone} {r.class_id ? `• الفرقة: ${r.class_id}` : ''}{' '}
-                        {r.subject_note ? `• ${r.subject_note}` : ''}
+                      <div className="flex gap-1.5">
+                        <Button size="sm" onClick={() => void handleReviewReq(r, true)}>
+                          <Check className="h-3.5 w-3.5" />
+                          <span>قبول وتفعيل</span>
+                        </Button>
+                        <Button size="sm" variant="destructive" onClick={() => void handleReviewReq(r, false)}>
+                          <X className="h-3.5 w-3.5" />
+                          <span>رفض</span>
+                        </Button>
                       </div>
-                    </div>
-                    <div className="flex gap-1.5">
-                      <Button size="sm" onClick={() => void handleReviewReq(r, true)}>
-                        <Check className="h-3.5 w-3.5" />
-                        <span>قبول وتفعيل</span>
-                      </Button>
-                      <Button size="sm" variant="destructive" onClick={() => void handleReviewReq(r, false)}>
-                        <X className="h-3.5 w-3.5" />
-                        <span>رفض</span>
-                      </Button>
                     </div>
                   </div>
-                </div>
-              ))
-            )}
-          </CardContent>
-        </Card>
+                ))
+              )}
+            </CardContent>
+          </Card>
+        </div>
       )}
 
-      {/* ==================== 2) COMPARATIVE ANALYTICS (RECHARTS) ==================== */}
+      {/* ==================== 2) COMPARATIVE ANALYTICS (LAZY RECHARTS) ==================== */}
       {section === 'analytics' && (
         <Card>
           <CardHeader>
             <CardTitle className="text-sm">مقارنة نسب الحضور والإتقان عبر الفرق الدراسية</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
-            <div className="h-64 w-full" dir="ltr">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={analyticsData} margin={{ top: 10, right: 16, left: -15, bottom: 5 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="var(--line)" />
-                  <XAxis dataKey="name" tick={{ fontSize: 11, fill: 'var(--mut)' }} />
-                  <YAxis domain={[0, 100]} tick={{ fontSize: 11, fill: 'var(--mut)' }} />
-                  <Tooltip
-                    contentStyle={{
-                      backgroundColor: 'var(--card)',
-                      borderColor: 'var(--line)',
-                      borderRadius: 12,
-                      fontSize: 12,
-                      direction: 'rtl',
-                    }}
-                  />
-                  <Legend wrapperStyle={{ fontSize: 12 }} />
-                  <Bar dataKey="attendance" name="الحضور %" fill="#0F5132" radius={[8, 8, 0, 0]} />
-                  <Bar dataKey="mastery" name="الإتقان %" fill="#C89B3C" radius={[8, 8, 0, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
+            <Suspense fallback={<div className="h-64 animate-pulse rounded-xl bg-muted" />}>
+              <AdminAnalyticsChart data={analyticsData} />
+            </Suspense>
 
             <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
               {analyticsData.map((row) => (
@@ -564,7 +583,15 @@ export function AdminSupervisorDrawer({
                       </div>
                     </div>
                     {st.role !== 'owner' && (
-                      <div className="flex gap-1.5">
+                      <div className="flex flex-wrap gap-1.5">
+                        <Button
+                          size="sm"
+                          variant="gold"
+                          onClick={() => void handleResetStaffPin(st)}
+                        >
+                          <KeyRound className="h-3.5 w-3.5" />
+                          <span>رقم سري جديد</span>
+                        </Button>
                         <Button
                           size="sm"
                           variant={st.is_active ? 'destructive' : 'default'}

@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
-import * as XLSX from 'xlsx';
 import {
   ArrowUpCircle,
   BookOpen,
   Calendar,
+  ChevronLeft,
+  ChevronRight,
   ClipboardList,
   Clock,
   FileText,
@@ -22,6 +23,14 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { callStaffAction } from '@/lib/supabase';
+import {
+  fetchQuestionTextsByIds,
+  fetchStaffExamPool,
+  fetchStaffQuestionsPage,
+  STAFF_BANK_PAGE_SIZE,
+  type StaffBankFilter,
+  type StaffQuestionCounts,
+} from '@/lib/questionQueries';
 import type {
   ExamAttemptRow,
   ExamRow,
@@ -33,6 +42,7 @@ import type {
 } from '@/lib/types';
 import { wpick } from '@/lib/scoring';
 import { buildWaMessage, waShare } from '@/lib/whatsapp';
+import { openExternalUrl } from '@/lib/nativeLinks';
 import {
   formatArDate,
   isLessonUnlockedNow,
@@ -44,12 +54,13 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Input, SelectNative, Textarea } from '@/components/ui/input';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
+import { Skeleton } from '@/components/ui/skeleton';
 
 interface Props {
   classId: string;
   subject: SubjectRow;
   lessons: LessonRow[];
-  questions: QuestionRow[];
+  questionCounts: StaffQuestionCounts;
   mindMaps: MindMapRow[];
   exams: ExamRow[];
   attempts: ExamAttemptRow[];
@@ -60,7 +71,7 @@ export function BankAndExamsPanel({
   classId,
   subject,
   lessons,
-  questions,
+  questionCounts,
   mindMaps,
   exams,
   attempts,
@@ -87,9 +98,17 @@ export function BankAndExamsPanel({
     setResNotebookUrl(subject.notebooklm_url || '');
   }, [subject.subject_id, subject.book_url, subject.youtube_playlist_url, subject.notebooklm_url]);
 
-  // Question Bank states (Primary vs Reserve 5,728!)
-  const [bankFilter, setBankFilter] = useState<'primary' | 'reserve' | 'exam_only'>('primary');
+  // Question Bank states — true Server-Side Pagination (30/page via .range() + count: 'exact')
+  const [bankFilter, setBankFilter] = useState<StaffBankFilter>('primary');
   const [bankSearch, setBankSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [bankPage, setBankPage] = useState(1);
+  const [bankItems, setBankItems] = useState<QuestionRow[]>([]);
+  const [bankTotalCount, setBankTotalCount] = useState(0);
+  const [bankTotalPages, setBankTotalPages] = useState(1);
+  const [bankLoading, setBankLoading] = useState(false);
+  const [bankReloadTick, setBankReloadTick] = useState(0);
+
   const [newQOpen, setNewQOpen] = useState(false);
   const [qText, setQText] = useState('');
   const [qType, setQType] = useState<QuestionType>('mcq');
@@ -102,8 +121,11 @@ export function BankAndExamsPanel({
   const [qReserve, setQReserve] = useState(false);
   const [importingXlsx, setImportingXlsx] = useState(false);
 
-  // Smart Exam Builder states
+  // Smart Exam Builder states (loads timed pool on-demand when builder opens)
   const [examBuilderOpen, setExamBuilderOpen] = useState(false);
+  const [examPool, setExamPool] = useState<QuestionRow[]>([]);
+  const [loadingExamPool, setLoadingExamPool] = useState(false);
+  const [examPoolSearch, setExamPoolSearch] = useState('');
   const [exTitle, setExTitle] = useState('');
   const [exDuration, setExDuration] = useState('30');
   const [exPublishAt, setExPublishAt] = useState('');
@@ -115,29 +137,97 @@ export function BankAndExamsPanel({
   const [exNotify, setExNotify] = useState(true);
   const [savingExam, setSavingExam] = useState(false);
   const [resultsExam, setResultsExam] = useState<ExamRow | null>(null);
+  const [resultsQuestionMap, setResultsQuestionMap] = useState<Map<string, string>>(() => new Map());
 
   // Mind map builder states
   const [mmTitle, setMmTitle] = useState('');
   const [mmLesson, setMmLesson] = useState('');
   const [mmBullets, setMmBullets] = useState('');
 
-  const primaryQuestions = useMemo(() => questions.filter((q) => !q.is_reserve), [questions]);
-  const reserveQuestions = useMemo(() => questions.filter((q) => q.is_reserve), [questions]);
-  const examOnlyQuestions = useMemo(() => questions.filter((q) => q.is_exam_only), [questions]);
+  // Debounce server-side search term (250ms) and reset page atomically to prevent stale offset requests
+  useEffect(() => {
+    const t = window.setTimeout(() => {
+      setDebouncedSearch(bankSearch);
+      setBankPage(1);
+    }, 250);
+    return () => window.clearTimeout(t);
+  }, [bankSearch]);
 
-  const filteredQuestions = useMemo(() => {
-    const base =
-      bankFilter === 'reserve'
-        ? reserveQuestions
-        : bankFilter === 'exam_only'
-        ? examOnlyQuestions
-        : primaryQuestions;
-    const q = bankSearch.trim().toLowerCase();
-    if (!q) return base.slice(0, 60);
-    return base
-      .filter((item) => item.question.toLowerCase().includes(q) || item.id.toLowerCase().includes(q))
-      .slice(0, 60);
-  }, [bankFilter, bankSearch, examOnlyQuestions, primaryQuestions, reserveQuestions]);
+  // Reset to page 1 when active subject switches
+  useEffect(() => {
+    setBankPage(1);
+  }, [subject.subject_id]);
+
+  // Fetch current bank page from Supabase on demand
+  useEffect(() => {
+    if (subTab !== 'bank') return;
+    let cancelled = false;
+    setBankLoading(true);
+    fetchStaffQuestionsPage({
+      subjectId: subject.subject_id,
+      filter: bankFilter,
+      search: debouncedSearch,
+      page: bankPage,
+      pageSize: STAFF_BANK_PAGE_SIZE,
+    })
+      .then((res) => {
+        if (cancelled) return;
+        setBankItems(res.items);
+        setBankTotalCount(res.totalCount);
+        setBankTotalPages(res.totalPages);
+      })
+      .catch(() => {
+        if (!cancelled) toast.error('تعذّر تحميل صفحة الأسئلة');
+      })
+      .finally(() => {
+        if (!cancelled) setBankLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [subTab, subject.subject_id, bankFilter, debouncedSearch, bankPage, bankReloadTick]);
+
+  // Load timed question pool ONLY when the Smart Exam Builder modal is open
+  useEffect(() => {
+    if (!examBuilderOpen) return;
+    let cancelled = false;
+    setLoadingExamPool(true);
+    fetchStaffExamPool(subject.subject_id, exIncludeReserve)
+      .then((pool) => {
+        if (!cancelled) setExamPool(pool);
+      })
+      .catch(() => {
+        if (!cancelled) toast.error('تعذّر تحميل بنك أسئلة الامتحان');
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingExamPool(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [examBuilderOpen, subject.subject_id, exIncludeReserve]);
+
+  // Load exact question texts ONLY when Results Analytics modal is open
+  useEffect(() => {
+    if (!resultsExam) return;
+    let cancelled = false;
+    fetchQuestionTextsByIds(resultsExam.question_ids)
+      .then((map) => {
+        if (!cancelled) setResultsQuestionMap(map);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [resultsExam]);
+
+  const visibleExamPool = useMemo(() => {
+    const q = examPoolSearch.trim().toLowerCase();
+    const list = q
+      ? examPool.filter((item) => item.question.toLowerCase().includes(q) || item.id.toLowerCase().includes(q))
+      : examPool;
+    return list.slice(0, 50);
+  }, [examPool, examPoolSearch]);
 
   // Toggle lesson lock 1-tap
   const handleToggleLessonLock = async (les: LessonRow) => {
@@ -235,6 +325,7 @@ export function BankAndExamsPanel({
       return;
     }
     toast.success('تمت ترقية السؤال إلى البنك الأساسي بنجاح');
+    setBankReloadTick((n) => n + 1);
     onRefresh();
   };
 
@@ -266,14 +357,19 @@ export function BankAndExamsPanel({
     setQWrong('');
     setQCorrection('');
     setQExplain('');
+    setBankReloadTick((n) => n + 1);
     onRefresh();
   };
 
-  // Excel Question Import via SheetJS (xlsx)
+  // Excel Question Import via dynamic SheetJS (`import('xlsx')` loaded on-demand only!)
   const handleExcelImport = async (file: File) => {
+    if (!/\.(xlsx|xls|csv)$/i.test(file.name)) {
+      toast.error('صيغة الملف غير مدعومة — يرجى اختيار ملف Excel (.xlsx أو .xls) أو CSV فقط');
+      return;
+    }
     setImportingXlsx(true);
     try {
-      const buf = await file.arrayBuffer();
+      const [XLSX, buf] = await Promise.all([import('xlsx'), file.arrayBuffer()]);
       const wb = XLSX.read(buf, { type: 'array' });
       const firstSheet = wb.Sheets[wb.SheetNames[0]];
       const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(firstSheet, { defval: '' });
@@ -317,6 +413,7 @@ export function BankAndExamsPanel({
         importedTotal += res.imported || 0;
       }
       toast.success(`تم استيراد ${importedTotal} سؤالاً بنجاح من Excel`);
+      setBankReloadTick((n) => n + 1);
       onRefresh();
     } catch {
       toast.error('تعذّرت قراءة ملف الإكسل');
@@ -327,11 +424,11 @@ export function BankAndExamsPanel({
 
   // Auto weighted draw for Smart Exam Builder
   const handleAutoDraw = () => {
-    const timedTypes = new Set(['tf', 'mcq', 'multi', 'ord', 'dia']);
-    const pool = questions.filter(
-      (q) => q.is_active && timedTypes.has(q.type) && (exIncludeReserve || !q.is_reserve)
-    );
-    const chosen = wpick(pool, exAutoCount);
+    if (examPool.length === 0) {
+      toast.error('لا توجد أسئلة مؤقتة متاحة للسحب بعد');
+      return;
+    }
+    const chosen = wpick(examPool, exAutoCount);
     setExSelectedIds(chosen.map((c) => c.id));
     toast.success(`تم سحب ${chosen.length} سؤالاً موزوناً بنجاح`);
   };
@@ -403,7 +500,7 @@ export function BankAndExamsPanel({
         {(
           [
             ['lessons', `الدروس (${lessons.length})`],
-            ['bank', `البنك (${questions.length})`],
+            ['bank', `البنك (${questionCounts.total})`],
             ['exams', `الامتحانات (${exams.length})`],
             ['maps', `المشجرات (${mindMaps.length})`],
           ] as const
@@ -552,10 +649,8 @@ export function BankAndExamsPanel({
                       >
                         جدولة وروابط
                       </Button>
-                      <Button size="sm" variant="ghost" asChild>
-                        <a href={waShare(waText)} target="_blank" rel="noreferrer">
-                          واتساب
-                        </a>
+                      <Button type="button" size="sm" variant="ghost" onClick={() => void openExternalUrl(waShare(waText))}>
+                        واتساب
                       </Button>
                     </div>
                   </CardContent>
@@ -574,23 +669,32 @@ export function BankAndExamsPanel({
               <Button
                 size="sm"
                 variant={bankFilter === 'primary' ? 'default' : 'outline'}
-                onClick={() => setBankFilter('primary')}
+                onClick={() => {
+                  setBankFilter('primary');
+                  setBankPage(1);
+                }}
               >
-                الأساسي ({primaryQuestions.length})
+                الأساسي ({questionCounts.primary})
               </Button>
               <Button
                 size="sm"
                 variant={bankFilter === 'reserve' ? 'gold' : 'outline'}
-                onClick={() => setBankFilter('reserve')}
+                onClick={() => {
+                  setBankFilter('reserve');
+                  setBankPage(1);
+                }}
               >
-                الاحتياطي ({reserveQuestions.length})
+                الاحتياطي ({questionCounts.reserve})
               </Button>
               <Button
                 size="sm"
                 variant={bankFilter === 'exam_only' ? 'secondary' : 'outline'}
-                onClick={() => setBankFilter('exam_only')}
+                onClick={() => {
+                  setBankFilter('exam_only');
+                  setBankPage(1);
+                }}
               >
-                حصري للامتحان ({examOnlyQuestions.length})
+                حصري للامتحان ({questionCounts.examOnly})
               </Button>
             </div>
 
@@ -600,7 +704,7 @@ export function BankAndExamsPanel({
                 <span>استيراد Excel</span>
                 <input
                   type="file"
-                  accept=".xlsx,.xls,.csv"
+                  accept="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv,.xlsx,.xls,.csv"
                   className="hidden"
                   onChange={(e) => {
                     const f = e.target.files?.[0];
@@ -623,28 +727,77 @@ export function BankAndExamsPanel({
           />
 
           <div className="space-y-2">
-            {filteredQuestions.map((q) => (
-              <Card key={q.id}>
-                <CardContent className="p-3.5 space-y-2 text-xs">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-1.5">
-                      <Badge>{QUESTION_TYPE_AR[q.type]}</Badge>
-                      <Badge variant="muted">درس {q.lesson_no}</Badge>
-                      {q.is_reserve && <Badge variant="gold">احتياطي</Badge>}
-                      {q.is_exam_only && <Badge variant="danger">حصري للامتحان</Badge>}
-                    </div>
-                    {q.is_reserve && (
-                      <Button size="sm" variant="default" onClick={() => void handlePromoteReserve(q.id)}>
-                        <ArrowUpCircle className="h-3.5 w-3.5" />
-                        <span>ترقية للأساسي</span>
-                      </Button>
-                    )}
-                  </div>
-                  <div className="font-bold text-sm leading-relaxed">{q.question}</div>
-                  <div className="text-[var(--ok)]">الإجابة: {q.correction || q.answer}</div>
+            {bankLoading ? (
+              <div className="space-y-2">
+                <Skeleton className="h-24 w-full rounded-2xl" />
+                <Skeleton className="h-24 w-full rounded-2xl" />
+                <Skeleton className="h-24 w-full rounded-2xl" />
+              </div>
+            ) : bankItems.length === 0 ? (
+              <Card>
+                <CardContent className="py-8 text-center text-sm text-muted-foreground">
+                  لا توجد أسئلة مطابقة لهذا الفلتر أو البحث حالياً.
                 </CardContent>
               </Card>
-            ))}
+            ) : (
+              bankItems.map((q) => (
+                <Card key={q.id}>
+                  <CardContent className="p-3.5 space-y-2 text-xs">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5">
+                        <Badge>{QUESTION_TYPE_AR[q.type]}</Badge>
+                        <Badge variant="muted">درس {q.lesson_no}</Badge>
+                        {q.is_reserve && <Badge variant="gold">احتياطي</Badge>}
+                        {q.is_exam_only && <Badge variant="danger">حصري للامتحان</Badge>}
+                      </div>
+                      {q.is_reserve && (
+                        <Button size="sm" variant="default" onClick={() => void handlePromoteReserve(q.id)}>
+                          <ArrowUpCircle className="h-3.5 w-3.5" />
+                          <span>ترقية للأساسي</span>
+                        </Button>
+                      )}
+                    </div>
+                    <div className="arabic-reading font-bold">{q.question}</div>
+                    <div className="text-[var(--ok)] text-sm">الإجابة: {q.correction || q.answer}</div>
+                  </CardContent>
+                </Card>
+              ))
+            )}
+          </div>
+
+          {/* Server-Side Pagination Controls (30/page) */}
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-border bg-card px-3.5 py-2.5 text-sm">
+            <span className="text-muted-foreground">
+              صفحة{' '}
+              <strong dir="ltr" className="text-foreground tabular-nums">
+                {bankPage} / {bankTotalPages}
+              </strong>{' '}
+              — إجمالي{' '}
+              <strong dir="ltr" className="text-foreground tabular-nums">
+                {bankTotalCount}
+              </strong>{' '}
+              سؤالاً
+            </span>
+            <div className="flex items-center gap-2">
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={bankPage <= 1 || bankLoading}
+                onClick={() => setBankPage((p) => Math.max(1, p - 1))}
+              >
+                <ChevronRight className="h-4 w-4" />
+                <span>السابق</span>
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={bankPage >= bankTotalPages || bankLoading}
+                onClick={() => setBankPage((p) => Math.min(bankTotalPages, p + 1))}
+              >
+                <span>التالي</span>
+                <ChevronLeft className="h-4 w-4" />
+              </Button>
+            </div>
           </div>
         </div>
       )}
@@ -705,10 +858,13 @@ export function BankAndExamsPanel({
                           <ClipboardList className="h-3.5 w-3.5" />
                           <span>النتائج والتحليل</span>
                         </Button>
-                        <Button size="sm" variant="ghost" asChild>
-                          <a href={waShare(noticeWa)} target="_blank" rel="noreferrer">
-                            إشعار واتساب
-                          </a>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => void openExternalUrl(waShare(noticeWa))}
+                        >
+                          إشعار واتساب
                         </Button>
                         <Button
                           size="sm"
@@ -944,23 +1100,30 @@ export function BankAndExamsPanel({
                     checked={exIncludeReserve}
                     onChange={(e) => setExIncludeReserve(e.target.checked)}
                   />
-                  <span>السحب من الأسئلة الاحتياطية ({reserveQuestions.length})</span>
+                  <span>السحب من الأسئلة الاحتياطية ({questionCounts.reserve})</span>
                 </label>
-                <Button type="button" size="sm" variant="gold" onClick={handleAutoDraw}>
-                  <Sparkles className="h-3.5 w-3.5" />
+                <Button type="button" size="sm" variant="gold" disabled={loadingExamPool} onClick={handleAutoDraw}>
+                  {loadingExamPool ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
                   <span>سحب تلقائي موزون ({exAutoCount})</span>
                 </Button>
               </div>
 
-              <div className="text-xs font-bold text-[var(--g)]">
-                الأسئلة المختارة للامتحان: {exSelectedIds.length} سؤالاً
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-[var(--g)]">
+                <span>الأسئلة المختارة للامتحان: {exSelectedIds.length} سؤالاً</span>
+                <span className="text-muted-foreground font-normal">المتاح للسحب: {examPool.length} سؤالاً</span>
               </div>
 
+              <Input
+                placeholder="تصفية الأسئلة بالبحث قبل الاختيار اليدوي..."
+                value={examPoolSearch}
+                onChange={(e) => setExamPoolSearch(e.target.value)}
+              />
+
               <div className="max-h-44 overflow-y-auto space-y-1.5 border-t border-border pt-2">
-                {questions
-                  .filter((q) => ['tf', 'mcq', 'multi', 'ord', 'dia'].includes(q.type))
-                  .slice(0, 40)
-                  .map((q) => {
+                {loadingExamPool ? (
+                  <div className="py-4 text-center text-xs text-muted-foreground">جارٍ تحميل بنك أسئلة الامتحان...</div>
+                ) : (
+                  visibleExamPool.map((q) => {
                     const checked = exSelectedIds.includes(q.id);
                     return (
                       <label
@@ -983,7 +1146,8 @@ export function BankAndExamsPanel({
                         </span>
                       </label>
                     );
-                  })}
+                  })
+                )}
               </div>
             </div>
 
@@ -1015,8 +1179,8 @@ export function BankAndExamsPanel({
                         100
                     )
                   : 0;
-                const q = questions.find((x) => x.id === qId);
-                return { qId, text: q?.question || qId, avgItem };
+                const qTextFound = resultsQuestionMap.get(qId);
+                return { qId, text: qTextFound || qId, avgItem };
               })
               .sort((a, b) => a.avgItem - b.avgItem)
               .slice(0, 5);

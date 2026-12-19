@@ -106,7 +106,7 @@ export interface QuestionRow {
   is_exam_only: boolean;
   is_reserve: boolean;
   data_json: Record<string, unknown>;
-  added_by: string;
+  added_by?: string;
   source_meta?: string;
 }
 

@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '@/lib/supabase';
+import { useAppResume } from '@/lib/useAppResume';
 import type {
   CoordinatorRosterRow,
   ReminderTemplateRow,
@@ -18,6 +19,7 @@ import type {
 } from '@/lib/types';
 import { firstName, nd } from '@/lib/utils';
 import { waLink } from '@/lib/whatsapp';
+import { openExternalUrl } from '@/lib/nativeLinks';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -80,6 +82,7 @@ export function RemindBrothersPanel({
   const [filter, setFilter] = useState<FilterMode>('pending');
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(false);
+  const [rtReconnectKey, setRtReconnectKey] = useState(0);
 
   const subjectsText = useMemo(() => {
     const active = subjects.filter((s) => s.is_active);
@@ -137,11 +140,11 @@ export function RemindBrothersPanel({
     void loadTemplatesAndReminders();
   }, [loadTemplatesAndReminders]);
 
-  // Realtime sync across multiple coordinators & supervisors!
+  // Realtime sync across multiple coordinators & supervisors (re-subscribes on app resume!)
   useEffect(() => {
     if (!classId) return;
     const ch = supabase
-      .channel(`ims_study_reminders_${classId}_${targetDate}`)
+      .channel(`ims_study_reminders_${classId}_${targetDate}_${rtReconnectKey}`)
       .on(
         'postgres_changes',
         {
@@ -165,7 +168,15 @@ export function RemindBrothersPanel({
     return () => {
       void supabase.removeChannel(ch);
     };
-  }, [classId, targetDate]);
+  }, [classId, targetDate, rtReconnectKey]);
+
+  useAppResume(
+    useCallback(() => {
+      setRtReconnectKey((k) => k + 1);
+      void loadTemplatesAndReminders();
+    }, [loadTemplatesAndReminders]),
+    Boolean(classId)
+  );
 
   const upsertStatus = async (
     studentSeat: number,
@@ -384,14 +395,15 @@ export function RemindBrothersPanel({
                   <div className="grid grid-cols-2 gap-2">
                     {waUrl ? (
                       <Button
+                        type="button"
                         size="sm"
-                        asChild
-                        onClick={() => void upsertStatus(st.seat, 'reminded', 'whatsapp')}
+                        onClick={() => {
+                          void upsertStatus(st.seat, 'reminded', 'whatsapp');
+                          void openExternalUrl(waUrl);
+                        }}
                       >
-                        <a href={waUrl} target="_blank" rel="noopener noreferrer">
-                          <MessageCircle className="h-4 w-4" />
-                          <span>تذكير واتساب</span>
-                        </a>
+                        <MessageCircle className="h-4 w-4" />
+                        <span>تذكير واتساب</span>
                       </Button>
                     ) : (
                       <Button size="sm" variant="outline" disabled>
@@ -402,15 +414,16 @@ export function RemindBrothersPanel({
 
                     {cleanTel ? (
                       <Button
+                        type="button"
                         size="sm"
                         variant="gold"
-                        asChild
-                        onClick={() => void upsertStatus(st.seat, 'called', 'call')}
+                        onClick={() => {
+                          void upsertStatus(st.seat, 'called', 'call');
+                          void openExternalUrl(`tel:${cleanTel}`);
+                        }}
                       >
-                        <a href={`tel:${cleanTel}`}>
-                          <Phone className="h-4 w-4" />
-                          <span>اتصال مباشر</span>
-                        </a>
+                        <Phone className="h-4 w-4" />
+                        <span>اتصال مباشر</span>
                       </Button>
                     ) : (
                       <Button size="sm" variant="outline" disabled>

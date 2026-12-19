@@ -22,14 +22,45 @@ export default defineConfig({
   },
   build: {
     outDir: 'dist',
+    emptyOutDir: true,
     sourcemap: false,
     rollupOptions: {
       output: {
-        manualChunks: {
-          vendor: ['react', 'react-dom', 'motion'],
-          supabase: ['@supabase/supabase-js'],
-          charts: ['recharts'],
-          xlsx: ['xlsx'],
+        manualChunks(id) {
+          if (!id.includes('node_modules')) return undefined;
+          if (id.includes('/node_modules/xlsx/') || id.includes('\\node_modules\\xlsx\\')) {
+            return 'xlsx';
+          }
+          if (
+            id.includes('/node_modules/recharts') ||
+            id.includes('\\node_modules\\recharts') ||
+            id.includes('/node_modules/d3-') ||
+            id.includes('\\node_modules\\d3-') ||
+            id.includes('/node_modules/victory-vendor') ||
+            id.includes('\\node_modules\\victory-vendor') ||
+            id.includes('/node_modules/react-smooth') ||
+            id.includes('\\node_modules\\react-smooth')
+          ) {
+            return 'charts';
+          }
+          if (id.includes('/node_modules/@supabase/') || id.includes('\\node_modules\\@supabase\\')) {
+            return 'supabase';
+          }
+          if (
+            id.includes('/node_modules/react/') ||
+            id.includes('\\node_modules\\react\\') ||
+            id.includes('/node_modules/react-dom/') ||
+            id.includes('\\node_modules\\react-dom\\') ||
+            id.includes('/node_modules/scheduler/') ||
+            id.includes('\\node_modules\\scheduler\\') ||
+            id.includes('/node_modules/motion/') ||
+            id.includes('\\node_modules\\motion\\') ||
+            id.includes('/node_modules/clsx/') ||
+            id.includes('\\node_modules\\clsx\\')
+          ) {
+            return 'vendor';
+          }
+          return undefined;
         },
       },
     },

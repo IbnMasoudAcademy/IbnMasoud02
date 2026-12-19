@@ -351,6 +351,86 @@ Deno.serve(async (req: Request) => {
     }
 
     // -------------------------------------------------------------------------
+    // 3B) RESET STUDENT PIN (Dedicated Supervisor / Admin action + lockout clear + Audit Log)
+    // -------------------------------------------------------------------------
+    if (action === 'reset_student_pin') {
+      if (!['owner', 'general_supervisor', 'class_supervisor'].includes(ctx.role)) {
+        return json({ ok: false, msg: 'إعادة تعيين الرقم السري للطالب متاحة للمدير والمشرفين فقط' }, 403);
+      }
+      const seat = Number(body.seat);
+      const { data: st } = await admin.from('students').select('seat, name, phone, class_id').eq('seat', seat).maybeSingle();
+      if (!st) return json({ ok: false, msg: 'الطالب غير موجود' }, 404);
+      if (!canAccessClass(ctx, st.class_id)) return json({ ok: false, msg: 'لا تملك صلاحية على هذا الطالب' }, 403);
+
+      const plainPin = generatePin(4);
+      const salt = randomSalt();
+      const pinHash = await hashPin(plainPin, salt);
+      const { error: credErr } = await admin.from('auth_credentials').upsert({
+        account_type: 'student',
+        account_key: String(seat),
+        pin_hash: pinHash,
+        pin_salt: salt,
+        updated_at: new Date().toISOString(),
+      });
+      if (credErr) throw credErr;
+
+      // Also clear any brute-force lockout so the student can log in immediately
+      await admin.from('login_attempts').delete().eq('identifier', `student:${seat}`);
+
+      await writeAudit(admin, ctx, 'reset_student_pin', 'student', String(seat), {
+        name: st.name,
+        class_id: st.class_id,
+      });
+      return json({ ok: true, seat: st.seat, name: st.name, phone: st.phone, plain_pin: plainPin });
+    }
+
+    // -------------------------------------------------------------------------
+    // 3C) RESET STAFF PIN (Dedicated Owner / General Supervisor action + lockout clear + Audit Log)
+    // -------------------------------------------------------------------------
+    if (action === 'reset_staff_pin') {
+      if (!isAdmin(ctx)) {
+        return json({ ok: false, msg: 'إعادة تعيين الرقم السري للكادر متاحة لمدير النظام والمشرف العام فقط' }, 403);
+      }
+      const tid = String(body.teacher_id || '').trim().toUpperCase();
+      if (!tid) return json({ ok: false, msg: 'كود المعلم أو المشرف مطلوب' }, 400);
+      const { data: target } = await admin
+        .from('staff_users')
+        .select('teacher_id, name, phone, role')
+        .ilike('teacher_id', tid)
+        .maybeSingle();
+      if (!target) return json({ ok: false, msg: 'حساب الكادر غير موجود' }, 404);
+      if (target.role === 'owner' && ctx.role !== 'owner') {
+        return json({ ok: false, msg: 'لا يمكن إعادة تعيين كلمة مرور مدير النظام إلا من المدير نفسه' }, 403);
+      }
+
+      const plainPin = generatePin(6);
+      const salt = randomSalt();
+      const pinHash = await hashPin(plainPin, salt);
+      const { error: credErr } = await admin.from('auth_credentials').upsert({
+        account_type: 'staff',
+        account_key: target.teacher_id,
+        pin_hash: pinHash,
+        pin_salt: salt,
+        updated_at: new Date().toISOString(),
+      });
+      if (credErr) throw credErr;
+
+      await admin.from('login_attempts').delete().eq('identifier', `staff:${target.teacher_id.toUpperCase()}`);
+
+      await writeAudit(admin, ctx, 'reset_staff_pin', 'staff_user', target.teacher_id, {
+        name: target.name,
+        role: target.role,
+      });
+      return json({
+        ok: true,
+        teacher_id: target.teacher_id,
+        name: target.name,
+        phone: target.phone,
+        plain_pin: plainPin,
+      });
+    }
+
+    // -------------------------------------------------------------------------
     // 4) REVIEW SELF-REGISTRATION REQUEST
     // -------------------------------------------------------------------------
     if (action === 'review_registration') {

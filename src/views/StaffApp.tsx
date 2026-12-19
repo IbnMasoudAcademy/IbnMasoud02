@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { callStaffAction, supabase } from '@/lib/supabase';
+import { fetchStaffQuestionCounts, type StaffQuestionCounts } from '@/lib/questionQueries';
 import type {
   AttendanceRecordRow,
   AttendanceSessionRow,
@@ -31,7 +32,6 @@ import type {
   MessageRow,
   MindMapRow,
   NotificationRow,
-  QuestionRow,
   StaffAssignment,
   StudentRow,
   SubjectRow,
@@ -39,6 +39,9 @@ import type {
 import type { FontSizeKey, ThemeMode } from '@/lib/theme';
 import { nd, phoneOk, relDays, ROLE_LABEL_AR } from '@/lib/utils';
 import { buildWaMessage, waLink } from '@/lib/whatsapp';
+import { openExternalUrl } from '@/lib/nativeLinks';
+import { useAndroidBackHandler } from '@/lib/nativeAndroid';
+import { useAppResume } from '@/lib/useAppResume';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -50,7 +53,11 @@ import { BlurFade } from '@/components/magicui/BlurFade';
 import { TopAppBar } from '@/components/shared/TopAppBar';
 import { GlobalBannerBar } from '@/components/shared/GlobalBannerBar';
 import { NotificationsSheet } from '@/components/shared/NotificationsSheet';
-import { StudentApp } from './StudentApp';
+import { CredentialsModal, type CredentialsPayload } from '@/components/shared/CredentialsModal';
+
+const StudentApp = lazy(() =>
+  import('./StudentApp').then((m) => ({ default: m.StudentApp }))
+);
 
 const AttendanceAndGradesPanel = lazy(() =>
   import('./staff/AttendanceAndGradesPanel').then((m) => ({ default: m.AttendanceAndGradesPanel }))
@@ -105,7 +112,13 @@ export function StaffApp({
   // Active class & subject operational data
   const [allStudents, setAllStudents] = useState<StudentRow[]>([]);
   const [lessons, setLessons] = useState<LessonRow[]>([]);
-  const [questions, setQuestions] = useState<QuestionRow[]>([]);
+  const [questionCounts, setQuestionCounts] = useState<StaffQuestionCounts>({
+    total: 0,
+    primary: 0,
+    studyPrimary: 0,
+    reserve: 0,
+    examOnly: 0,
+  });
   const [mindMaps, setMindMaps] = useState<MindMapRow[]>([]);
   const [exams, setExams] = useState<ExamRow[]>([]);
   const [attempts, setAttempts] = useState<ExamAttemptRow[]>([]);
@@ -128,9 +141,8 @@ export function StaffApp({
   const [bulkOpen, setBulkOpen] = useState(false);
   const [newStName, setNewStName] = useState('');
   const [newStPhone, setNewStPhone] = useState('');
-  const [createdCred, setCreatedCred] = useState<{ name: string; phone: string; seat: number; pin: string } | null>(
-    null
-  );
+  const [credentialsModal, setCredentialsModal] = useState<CredentialsPayload | null>(null);
+  const [credModalReopenAdd, setCredModalReopenAdd] = useState(false);
   const [bulkText, setBulkText] = useState('');
   const [bulkResult, setBulkResult] = useState<{
     added: { seat: number; name: string; phone: string; plain_pin: string }[];
@@ -141,6 +153,7 @@ export function StaffApp({
   // WhatsApp sequential queue modal
   const [waQueue, setWaQueue] = useState<{ name: string; phone: string; text: string }[]>([]);
   const [waQueueIdx, setWaQueueIdx] = useState(0);
+  const [rtReconnectKey, setRtReconnectKey] = useState(0);
 
   const handleToggleCoordinator = async (st: StudentRow) => {
     const nextVal = !st.is_coordinator;
@@ -224,10 +237,9 @@ export function StaffApp({
     const subjId = activeSubject.subject_id;
     const clsId = activeSubject.class_id;
 
-    const [lesRes, qPage1, qPage2, mapRes, exRes, sesRes, grRes, msgRes, progRes] = await Promise.all([
+    const [lesRes, qCounts, mapRes, exRes, sesRes, grRes, msgRes, progRes] = await Promise.all([
       supabase.from('lessons').select('*').eq('subject_id', subjId).order('lesson_no'),
-      supabase.from('questions').select('*').eq('subject_id', subjId).order('lesson_no').range(0, 999),
-      supabase.from('questions').select('*').eq('subject_id', subjId).order('lesson_no').range(1000, 1999),
+      fetchStaffQuestionCounts(subjId),
       supabase.from('mind_maps').select('*').eq('subject_id', subjId).order('lesson_no'),
       supabase.from('exams').select('*').eq('subject_id', subjId).eq('is_deleted', false).order('created_at', { ascending: false }),
       supabase.from('attendance_sessions').select('*').eq('class_id', clsId).order('session_date', { ascending: false }),
@@ -240,7 +252,7 @@ export function StaffApp({
     const sesList = (sesRes.data || []) as AttendanceSessionRow[];
 
     setLessons((lesRes.data || []) as LessonRow[]);
-    setQuestions([...((qPage1.data || []) as QuestionRow[]), ...((qPage2.data || []) as QuestionRow[])]);
+    setQuestionCounts(qCounts);
     setMindMaps((mapRes.data || []) as MindMapRow[]);
     setExams(exList);
     setSessions(sesList);
@@ -273,10 +285,10 @@ export function StaffApp({
     void loadSubjectData();
   }, [loadSubjectData]);
 
-  // 3) Realtime Notifications for Staff
+  // 3) Realtime Notifications for Staff (re-subscribes on app resume!)
   useEffect(() => {
     const ch = supabase
-      .channel(`ims_staff_${profile.teacher_id}`)
+      .channel(`ims_staff_${profile.teacher_id}_${rtReconnectKey}`)
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'notifications' }, (payload) => {
         const n = payload.new as NotificationRow;
         if (
@@ -284,7 +296,7 @@ export function StaffApp({
           (n.recipient_type === 'staff' &&
             (n.recipient_id === profile.teacher_id || (isSupervisorOrAdmin && n.recipient_id === 'admins')))
         ) {
-          setNotifications((prev) => [n, ...prev]);
+          setNotifications((prev) => (prev.some((x) => x.id === n.id) ? prev : [n, ...prev]));
           toast.info(n.title, { description: n.body });
         }
       })
@@ -292,7 +304,29 @@ export function StaffApp({
     return () => {
       void supabase.removeChannel(ch);
     };
-  }, [isSupervisorOrAdmin, profile.teacher_id]);
+  }, [isSupervisorOrAdmin, profile.teacher_id, rtReconnectKey]);
+
+  // 4) Auto-resync on app resume / visibility / online reconnect (1.5s debounce)
+  useAppResume(
+    useCallback(() => {
+      setRtReconnectKey((k) => k + 1);
+      void loadScope();
+      void loadSubjectData();
+    }, [loadScope, loadSubjectData]),
+    !previewStudentMode
+  );
+
+  // 5) Android Hardware Back Button hierarchy for Staff (non-home tab -> home -> double-tap exit)
+  useAndroidBackHandler(
+    useCallback(() => {
+      if (tab !== 'home') {
+        setTab('home');
+        return true;
+      }
+      return false;
+    }, [tab]),
+    !previewStudentMode
+  );
 
   // Student status helpers
   const getStudentStatus = (st: StudentRow): 'active' | 'never' | 'stale' | 'inactive' => {
@@ -358,10 +392,14 @@ export function StaffApp({
         toast.error(res.msg || 'تعذّرت إضافة الطالب');
         return;
       }
-      setCreatedCred({
+      setAddStudentOpen(false);
+      setCredModalReopenAdd(true);
+      setCredentialsModal({
+        title: 'تم إنشاء حساب الطالب بنجاح',
+        accountType: 'student',
         name: res.student.name,
         phone: res.student.phone,
-        seat: res.student.seat,
+        code: String(res.student.seat),
         pin: res.plain_pin,
       });
       setNewStName('');
@@ -411,21 +449,23 @@ export function StaffApp({
     }
   };
 
-  // Isolated "Preview as Student" mode
+  // Isolated "Preview as Student" mode (lazy-loaded)
   if (previewStudentMode) {
     return (
-      <StudentApp
-        profile={{ role: 'student', seat: 0, name: `تجربة: ${profile.name}`, class_id: activeClassId }}
-        isPreview
-        previewClassId={activeClassId}
-        previewSubjectId={activeSubject?.subject_id}
-        onExitPreview={() => setPreviewStudentMode(false)}
-        theme={theme}
-        onToggleTheme={onToggleTheme}
-        fontSize={fontSize}
-        onCycleFontSize={onCycleFontSize}
-        onLogout={onLogout}
-      />
+      <Suspense fallback={<div className="mx-auto max-w-md px-4 pt-12"><PageSkeleton /></div>}>
+        <StudentApp
+          profile={{ role: 'student', seat: 0, name: `تجربة: ${profile.name}`, class_id: activeClassId }}
+          isPreview
+          previewClassId={activeClassId}
+          previewSubjectId={activeSubject?.subject_id}
+          onExitPreview={() => setPreviewStudentMode(false)}
+          theme={theme}
+          onToggleTheme={onToggleTheme}
+          fontSize={fontSize}
+          onCycleFontSize={onCycleFontSize}
+          onLogout={onLogout}
+        />
+      </Suspense>
     );
   }
 
@@ -569,7 +609,7 @@ export function StaffApp({
                       </div>
                       <div className="rounded-2xl bg-black/20 p-2.5 text-center">
                         <div className="text-lg font-extrabold text-[#5BE0AA]">
-                          <NumberTicker value={questions.length} />
+                          <NumberTicker value={questionCounts.total} />
                         </div>
                         <div className="text-[10px] text-white/80">أسئلة المادة</div>
                       </div>
@@ -825,7 +865,7 @@ export function StaffApp({
                 <div className="space-y-2">
                   {filteredStudents.map((st) => {
                     const prog = progressCounts.get(st.seat);
-                    const totalQ = Math.max(1, questions.filter((q) => !q.is_reserve && !q.is_exam_only).length);
+                    const totalQ = Math.max(1, questionCounts.studyPrimary);
                     const masteryPct = prog ? Math.round((prog.totalScore / totalQ) * 100) : 0;
                     const status = getStudentStatus(st);
                     return (
@@ -919,7 +959,7 @@ export function StaffApp({
                   classId={activeClassId}
                   subject={activeSubject}
                   lessons={lessons}
-                  questions={questions}
+                  questionCounts={questionCounts}
                   mindMaps={mindMaps}
                   exams={exams}
                   attempts={attempts}
@@ -1092,58 +1132,22 @@ export function StaffApp({
       </Dialog>
 
       {/* Single Student Add Modal */}
-      <Dialog open={addStudentOpen} onOpenChange={(v) => { setAddStudentOpen(v); if (!v) setCreatedCred(null); }}>
+      <Dialog open={addStudentOpen} onOpenChange={setAddStudentOpen}>
         <DialogContent sheet title={`إضافة طالب جديد — ${activeClassName}`}>
-          {createdCred ? (
-            <div className="space-y-3 text-center">
-              <Badge variant="success">تم إنشاء الحساب بنجاح</Badge>
-              <div className="font-heading text-base font-bold">{createdCred.name}</div>
-              <div className="grid grid-cols-2 gap-2 rounded-2xl bg-muted p-4 tabular-nums">
-                <div>
-                  <div className="text-xs text-muted-foreground">رقم الجلوس</div>
-                  <div className="text-2xl font-extrabold text-[var(--g)]">{createdCred.seat}</div>
-                </div>
-                <div>
-                  <div className="text-xs text-muted-foreground">الرقم السري</div>
-                  <div className="text-2xl font-extrabold text-[var(--gold)]">{createdCred.pin}</div>
-                </div>
-              </div>
-              <Button className="w-full" asChild>
-                <a
-                  href={waLink(
-                    createdCred.phone,
-                    buildWaMessage('login', {
-                      name: createdCred.name,
-                      seat: createdCred.seat,
-                      pin: createdCred.pin,
-                    })
-                  )}
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  إرسال بيانات الدخول على واتساب
-                </a>
-              </Button>
-              <Button variant="outline" className="w-full" onClick={() => setCreatedCred(null)}>
-                إضافة طالب آخر
-              </Button>
+          <form onSubmit={handleAddStudent} className="space-y-3">
+            <div className="space-y-1">
+              <label className="text-xs font-semibold">الاسم الكامل</label>
+              <Input value={newStName} onChange={(e) => setNewStName(e.target.value)} placeholder="مثال: محمد أحمد علي" required />
             </div>
-          ) : (
-            <form onSubmit={handleAddStudent} className="space-y-3">
-              <div className="space-y-1">
-                <label className="text-xs font-semibold">الاسم الكامل</label>
-                <Input value={newStName} onChange={(e) => setNewStName(e.target.value)} placeholder="مثال: محمد أحمد علي" required />
-              </div>
-              <div className="space-y-1">
-                <label className="text-xs font-semibold">رقم الهاتف (واتساب)</label>
-                <Input type="tel" value={newStPhone} onChange={(e) => setNewStPhone(e.target.value)} placeholder="01xxxxxxxxx" required />
-              </div>
-              <Button type="submit" size="lg" className="w-full" disabled={savingForm}>
-                {savingForm ? <Loader2 className="h-4 w-4 animate-spin" /> : <UserPlus className="h-4 w-4" />}
-                <span>إضافة وتوليد رقم الجلوس والرقم السري</span>
-              </Button>
-            </form>
-          )}
+            <div className="space-y-1">
+              <label className="text-xs font-semibold">رقم الهاتف (واتساب)</label>
+              <Input type="tel" dir="ltr" className="text-right tabular-nums" value={newStPhone} onChange={(e) => setNewStPhone(e.target.value)} placeholder="01xxxxxxxxx" required />
+            </div>
+            <Button type="submit" size="lg" className="w-full" disabled={savingForm}>
+              {savingForm ? <Loader2 className="h-4 w-4 animate-spin" /> : <UserPlus className="h-4 w-4" />}
+              <span>إضافة وتوليد رقم الجلوس والرقم السري</span>
+            </Button>
+          </form>
         </DialogContent>
       </Dialog>
 
@@ -1161,14 +1165,17 @@ export function StaffApp({
                       جلوس: {a.seat} • سري: {a.plain_pin}
                     </div>
                   </div>
-                  <Button size="sm" variant="outline" asChild>
-                    <a
-                      href={waLink(a.phone, buildWaMessage('login', { name: a.name, seat: a.seat, pin: a.plain_pin }))}
-                      target="_blank"
-                      rel="noreferrer"
-                    >
-                      واتساب
-                    </a>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() =>
+                      void openExternalUrl(
+                        waLink(a.phone, buildWaMessage('login', { name: a.name, seat: a.seat, pin: a.plain_pin }))
+                      )
+                    }
+                  >
+                    واتساب
                   </Button>
                 </div>
               ))}
@@ -1223,37 +1230,41 @@ export function StaffApp({
                     <span>{selectedStudent.is_coordinator ? 'إلغاء منسّق الدفعة' : 'تعيين منسّق الدفعة'}</span>
                   </Button>
                 )}
-                <Button
-                  size="sm"
-                  variant="gold"
-                  onClick={async () => {
-                    const res = await callStaffAction<{ plain_pin?: string }>({
-                      action: 'update_student',
-                      seat: selectedStudent.seat,
-                      regen_pin: true,
-                    });
-                    if (res.ok && res.plain_pin) {
-                      toast.success(`الرقم السري الجديد للطالب: ${res.plain_pin}`, { duration: 10000 });
-                      if (selectedStudent.phone) {
-                        setWaQueue([
-                          {
-                            name: selectedStudent.name,
-                            phone: selectedStudent.phone,
-                            text: buildWaMessage('login', {
-                              name: selectedStudent.name,
-                              seat: selectedStudent.seat,
-                              pin: res.plain_pin,
-                            }),
-                          },
-                        ]);
-                        setWaQueueIdx(0);
+                {isSupervisorOrAdmin && (
+                  <Button
+                    size="sm"
+                    variant="gold"
+                    onClick={async () => {
+                      const res = await callStaffAction<{
+                        seat?: number;
+                        name?: string;
+                        phone?: string;
+                        plain_pin?: string;
+                      }>({
+                        action: 'reset_student_pin',
+                        seat: selectedStudent.seat,
+                      });
+                      if (!res.ok || !res.plain_pin) {
+                        toast.error(res.msg || 'تعذّرت إعادة تعيين الرقم السري');
+                        return;
                       }
-                    }
-                  }}
-                >
-                  <KeyRound className="h-3.5 w-3.5" />
-                  <span>توليد رقم سري جديد</span>
-                </Button>
+                      const target = selectedStudent;
+                      setSelectedStudent(null);
+                      setCredModalReopenAdd(false);
+                      setCredentialsModal({
+                        title: 'تم توليد رقم سري جديد للطالب',
+                        accountType: 'student',
+                        name: res.name || target.name,
+                        phone: res.phone || target.phone,
+                        code: String(res.seat || target.seat),
+                        pin: res.plain_pin,
+                      });
+                    }}
+                  >
+                    <KeyRound className="h-3.5 w-3.5" />
+                    <span>إعادة تعيين الرقم السري</span>
+                  </Button>
+                )}
 
                 <Button
                   size="sm"
@@ -1289,18 +1300,19 @@ export function StaffApp({
                 {waQueue[waQueueIdx].text}
               </div>
               <div className="flex gap-2">
-                <Button className="flex-1" asChild>
-                  <a
-                    href={waLink(waQueue[waQueueIdx].phone, waQueue[waQueueIdx].text)}
-                    target="_blank"
-                    rel="noreferrer"
-                    onClick={() => {
-                      if (waQueueIdx + 1 < waQueue.length) setWaQueueIdx((i) => i + 1);
-                      else setWaQueue([]);
-                    }}
-                  >
-                    فتح واتساب والانتقال للتالي
-                  </a>
+                <Button
+                  type="button"
+                  className="flex-1"
+                  onClick={() => {
+                    const item = waQueue[waQueueIdx];
+                    if (item) {
+                      void openExternalUrl(waLink(item.phone, item.text));
+                    }
+                    if (waQueueIdx + 1 < waQueue.length) setWaQueueIdx((i) => i + 1);
+                    else setWaQueue([]);
+                  }}
+                >
+                  فتح واتساب والانتقال للتالي
                 </Button>
                 <Button
                   variant="outline"
@@ -1316,6 +1328,25 @@ export function StaffApp({
           )}
         </DialogContent>
       </Dialog>
+
+      {/* Protected Credentials Modal (Add Student & Reset Student PIN) */}
+      <CredentialsModal
+        credentials={credentialsModal}
+        onClose={() => {
+          setCredentialsModal(null);
+          setCredModalReopenAdd(false);
+        }}
+        secondaryActionLabel={credModalReopenAdd ? 'إضافة طالب آخر' : undefined}
+        onSecondaryAction={
+          credModalReopenAdd
+            ? () => {
+                setCredentialsModal(null);
+                setCredModalReopenAdd(false);
+                setAddStudentOpen(true);
+              }
+            : undefined
+        }
+      />
 
       {/* Realtime Notifications Sheet */}
       <NotificationsSheet

@@ -20,7 +20,9 @@ import type {
 } from '@/lib/types';
 import { compressImageFile } from '@/lib/imageCompress';
 import { downloadCsvUtf8Bom } from '@/lib/exportCsv';
+import { buildTableReportPrintBody, printOrShareHtmlDocument } from '@/lib/nativePrint';
 import { buildWaMessage, waLink } from '@/lib/whatsapp';
+import { openExternalUrl } from '@/lib/nativeLinks';
 import { formatArDateShort } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -190,32 +192,90 @@ export function AttendanceAndGradesPanel({
     }
   };
 
-  const handleExportAttendanceCsv = () => {
-    const subSessions = sessions.filter((s) => s.subject_id === subject.subject_id);
-    const headers = ['رقم الجلوس', 'الاسم', 'حاضر', 'بعذر', 'غائب', 'نسبة الحضور %'];
-    const rows = activeStudents.map((st) => {
-      const stRecs = records.filter(
-        (r) => r.seat === st.seat && subSessions.some((s) => s.id === r.session_id)
-      );
-      const p = stRecs.filter((r) => r.status === 'present').length;
-      const e = stRecs.filter((r) => r.status === 'excused').length;
-      const a = stRecs.filter((r) => r.status === 'absent').length;
-      const pct = subSessions.length ? Math.round((p / subSessions.length) * 100) : 0;
-      return [st.seat, st.name, p, e, a, `${pct}%`];
-    });
-    downloadCsvUtf8Bom(`حضور_${subject.short_name || subject.subject_id}_${date}.csv`, headers, rows);
-    toast.success('تم تصدير كشف الحضور بصيغة Excel CSV');
+  const handleExportAttendanceCsv = async () => {
+    try {
+      const subSessions = sessions.filter((s) => s.subject_id === subject.subject_id);
+      const headers = ['رقم الجلوس', 'الاسم', 'حاضر', 'بعذر', 'غائب', 'نسبة الحضور %'];
+      const rows = activeStudents.map((st) => {
+        const stRecs = records.filter(
+          (r) => r.seat === st.seat && subSessions.some((s) => s.id === r.session_id)
+        );
+        const p = stRecs.filter((r) => r.status === 'present').length;
+        const e = stRecs.filter((r) => r.status === 'excused').length;
+        const a = stRecs.filter((r) => r.status === 'absent').length;
+        const pct = subSessions.length ? Math.round((p / subSessions.length) * 100) : 0;
+        return [st.seat, st.name, p, e, a, `${pct}%`];
+      });
+      await downloadCsvUtf8Bom(`حضور_${subject.short_name || subject.subject_id}_${date}.csv`, headers, rows);
+      toast.success('تم تصدير كشف الحضور بصيغة Excel CSV');
+    } catch {
+      toast.error('تعذّر تصدير ملف الحضور');
+    }
   };
 
-  const handleExportGradesCsv = () => {
-    const subGrades = manualGrades.filter((g) => g.subject_id === subject.subject_id);
-    const headers = ['التاريخ', 'رقم الجلوس', 'الاسم', 'النوع', 'العنوان', 'الدرجة', 'العظمى', 'ملاحظة'];
-    const rows = subGrades.map((g) => {
-      const st = students.find((s) => s.seat === g.seat);
-      return [g.grade_date, g.seat, st?.name || '', g.kind, g.title, g.score, g.max_score, g.note];
-    });
-    downloadCsvUtf8Bom(`درجات_${subject.short_name || subject.subject_id}.csv`, headers, rows);
-    toast.success('تم تصدير كشف الدرجات بصيغة Excel CSV');
+  const handleExportGradesCsv = async () => {
+    try {
+      const subGrades = manualGrades.filter((g) => g.subject_id === subject.subject_id);
+      const headers = ['التاريخ', 'رقم الجلوس', 'الاسم', 'النوع', 'العنوان', 'الدرجة', 'العظمى', 'ملاحظة'];
+      const rows = subGrades.map((g) => {
+        const st = students.find((s) => s.seat === g.seat);
+        return [g.grade_date, g.seat, st?.name || '', g.kind, g.title, g.score, g.max_score, g.note];
+      });
+      await downloadCsvUtf8Bom(`درجات_${subject.short_name || subject.subject_id}.csv`, headers, rows);
+      toast.success('تم تصدير كشف الدرجات بصيغة Excel CSV');
+    } catch {
+      toast.error('تعذّر تصدير ملف الدرجات');
+    }
+  };
+
+  const handlePrintReport = async () => {
+    try {
+      if (subTab === 'attendance') {
+        const subSessions = sessions.filter((s) => s.subject_id === subject.subject_id);
+        const headers = ['رقم الجلوس', 'الاسم', 'حاضر', 'بعذر', 'غائب', 'نسبة الحضور'];
+        const rows = activeStudents.map((st) => {
+          const stRecs = records.filter(
+            (r) => r.seat === st.seat && subSessions.some((s) => s.id === r.session_id)
+          );
+          const p = stRecs.filter((r) => r.status === 'present').length;
+          const e = stRecs.filter((r) => r.status === 'excused').length;
+          const a = stRecs.filter((r) => r.status === 'absent').length;
+          const pct = subSessions.length ? Math.round((p / subSessions.length) * 100) : 0;
+          return [st.seat, st.name, p, e, a, `${pct}%`];
+        });
+        await printOrShareHtmlDocument({
+          filename: `تقرير_حضور_${subject.subject_id}_${date}.html`,
+          title: `تقرير حضور ${subject.short_name || subject.name}`,
+          bodyHtml: buildTableReportPrintBody({
+            reportTitle: 'كشف الحضور والانضباط',
+            subtitle: subject.name,
+            dateStr: date,
+            headers,
+            rows,
+          }),
+        });
+      } else {
+        const subGrades = manualGrades.filter((g) => g.subject_id === subject.subject_id);
+        const headers = ['التاريخ', 'رقم الجلوس', 'الطالب', 'النوع', 'العنوان', 'الدرجة'];
+        const rows = subGrades.map((g) => {
+          const st = students.find((s) => s.seat === g.seat);
+          return [g.grade_date, g.seat, st?.name || `#${g.seat}`, g.kind, g.title, `${g.score} / ${g.max_score}`];
+        });
+        await printOrShareHtmlDocument({
+          filename: `تقرير_درجات_${subject.subject_id}.html`,
+          title: `كشف درجات ${subject.short_name || subject.name}`,
+          bodyHtml: buildTableReportPrintBody({
+            reportTitle: 'كشف الدرجات والتقييمات',
+            subtitle: subject.name,
+            dateStr: date,
+            headers,
+            rows,
+          }),
+        });
+      }
+    } catch {
+      toast.error('تعذّر تجهيز تقرير الطباعة / PDF');
+    }
   };
 
   const presentCount = Object.values(drafts).filter((d) => d.status === 'present').length;
@@ -250,12 +310,12 @@ export function AttendanceAndGradesPanel({
           <Button
             size="sm"
             variant="outline"
-            onClick={subTab === 'attendance' ? handleExportAttendanceCsv : handleExportGradesCsv}
+            onClick={() => void (subTab === 'attendance' ? handleExportAttendanceCsv() : handleExportGradesCsv())}
           >
             <FileSpreadsheet className="h-3.5 w-3.5 text-[var(--ok)]" />
             <span>Excel</span>
           </Button>
-          <Button size="sm" variant="outline" onClick={() => window.print()}>
+          <Button size="sm" variant="outline" onClick={() => void handlePrintReport()}>
             <Printer className="h-3.5 w-3.5" />
             <span>PDF</span>
           </Button>
@@ -491,7 +551,7 @@ export function AttendanceAndGradesPanel({
             <CardHeader>
               <CardTitle className="flex items-center justify-between text-sm">
                 <span>الدرجات المرصودة ({manualGrades.filter((g) => g.subject_id === subject.subject_id).length})</span>
-                <Button size="sm" variant="ghost" onClick={handleExportGradesCsv}>
+                <Button size="sm" variant="ghost" onClick={() => void handleExportGradesCsv()}>
                   <Download className="h-3.5 w-3.5" />
                   <span>تصدير</span>
                 </Button>
@@ -539,10 +599,13 @@ export function AttendanceAndGradesPanel({
                           {g.score} / {g.max_score} ({pct}%)
                         </Badge>
                         {waUrl && (
-                          <Button size="sm" variant="outline" asChild>
-                            <a href={waUrl} target="_blank" rel="noreferrer">
-                              واتساب
-                            </a>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={() => void openExternalUrl(waUrl)}
+                          >
+                            واتساب
                           </Button>
                         )}
                       </div>

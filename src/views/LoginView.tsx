@@ -2,8 +2,13 @@ import { useEffect, useState } from 'react';
 import {
   AlertCircle,
   BookOpen,
+  Check,
+  CheckCircle2,
+  Copy,
+  ExternalLink,
   GraduationCap,
   HelpCircle,
+  KeyRound,
   Loader2,
   Moon,
   ShieldCheck,
@@ -12,11 +17,14 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { callAuthLogin, supabase } from '@/lib/supabase';
+import { copyToClipboard } from '@/lib/clipboard';
 import type { AuthProfile, ClassRow, StaffAssignment } from '@/lib/types';
 import { FONT_LABEL_AR, type FontSizeKey, type ThemeMode } from '@/lib/theme';
 import { nd, phoneOk } from '@/lib/utils';
-import { waLink, waShare } from '@/lib/whatsapp';
+import { setCachedPublicAppUrl, waLink, waShare } from '@/lib/whatsapp';
+import { openExternalUrl } from '@/lib/nativeLinks';
 import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input, SelectNative, Textarea } from '@/components/ui/input';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
@@ -56,6 +64,15 @@ export function LoginView({
   const [regNotes, setRegNotes] = useState('');
   const [regErrors, setRegErrors] = useState<{ name?: string; phone?: string }>({});
   const [regLoading, setRegLoading] = useState(false);
+  const [regSubmitted, setRegSubmitted] = useState<{
+    type: 'student' | 'teacher';
+    name: string;
+    phone: string;
+    autoApproved: boolean;
+    seat?: number;
+    plainPin?: string;
+  } | null>(null);
+  const [regCopied, setRegCopied] = useState(false);
 
   useEffect(() => {
     supabase
@@ -73,10 +90,12 @@ export function LoginView({
     supabase
       .from('app_settings')
       .select('key, value')
-      .in('key', ['admin_wa_phone'])
+      .in('key', ['admin_wa_phone', 'app_url'])
       .then(({ data }) => {
         const wa = data?.find((r) => r.key === 'admin_wa_phone')?.value || '';
+        const appUrl = data?.find((r) => r.key === 'app_url')?.value || '';
         setAdminWaPhone(wa);
+        if (appUrl) setCachedPublicAppUrl(appUrl);
       });
   }, []);
 
@@ -160,11 +179,19 @@ export function LoginView({
     setRegErrors({});
     setRegLoading(true);
     try {
-      const res = await callAuthLogin({
+      const cleanRegPhone = nd(regPhone).replace(/\D/g, '');
+      const res = await callAuthLogin<{
+        id?: string;
+        auto_approved?: boolean;
+        seat?: number;
+        plain_pin?: string;
+        name?: string;
+        phone?: string;
+      }>({
         action: 'submit_registration',
         request_type: regType,
         name: regName,
-        phone: nd(regPhone),
+        phone: cleanRegPhone,
         class_id: regType === 'student' ? regClassId : null,
         subject_note: regSubject,
         notes: regNotes,
@@ -173,8 +200,15 @@ export function LoginView({
         toast.error(res.msg || 'تعذّر إرسال الطلب');
         return;
       }
-      toast.success(res.msg || 'تم إرسال طلب التسجيل بنجاح');
-      setRegOpen(false);
+      setRegCopied(false);
+      setRegSubmitted({
+        type: regType,
+        name: res.name || regName.trim(),
+        phone: res.phone || cleanRegPhone,
+        autoApproved: Boolean(res.auto_approved && res.seat && res.plain_pin),
+        seat: res.seat,
+        plainPin: res.plain_pin,
+      });
       setRegName('');
       setRegPhone('');
       setRegSubject('');
@@ -184,12 +218,18 @@ export function LoginView({
     }
   };
 
+  const closeRegModal = () => {
+    setRegOpen(false);
+    setRegSubmitted(null);
+    setRegCopied(false);
+  };
+
   const forgotUrl = adminWaPhone
     ? waLink(adminWaPhone, 'السلام عليكم، نسيت الرقم السري الخاص بي على منصة أكاديمية ابن مسعود وأرجو المساعدة.')
     : waShare('السلام عليكم، نسيت الرقم السري الخاص بي على منصة أكاديمية ابن مسعود وأرجو المساعدة.');
 
   return (
-    <div className="min-h-dvh flex flex-col bg-background">
+    <div className="min-h-dvh flex flex-col bg-background safe-top">
       {/* Top utility bar with >= 44x44px tap targets */}
       <div className="mx-auto flex w-full max-w-md items-center justify-end gap-2 px-4 pt-4">
         <button
@@ -387,15 +427,14 @@ export function LoginView({
                   <span>{mode === 'student' ? 'تسجيل طالب جديد' : 'طلب تسجيل معلم'}</span>
                 </button>
 
-                <a
-                  href={forgotUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex min-h-[44px] items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-foreground"
+                <button
+                  type="button"
+                  onClick={() => void openExternalUrl(forgotUrl)}
+                  className="inline-flex min-h-[44px] items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-foreground cursor-pointer"
                 >
                   <HelpCircle className="h-4 w-4" strokeWidth={1.9} />
                   <span>نسيت الرقم السري؟</span>
-                </a>
+                </button>
               </div>
             </CardContent>
           </Card>
@@ -403,13 +442,154 @@ export function LoginView({
       </main>
 
       {/* Self-Registration Modal */}
-      <Dialog open={regOpen} onOpenChange={setRegOpen}>
+      <Dialog
+        open={regOpen}
+        onOpenChange={(nextOpen) => {
+          // Never auto-dismiss when showing newly generated auto-approved credentials
+          if (!nextOpen && regSubmitted?.autoApproved) return;
+          if (!nextOpen) closeRegModal();
+          else setRegOpen(true);
+        }}
+      >
         <DialogContent
           sheet
-          title={regType === 'student' ? 'تسجيل طالب جديد' : 'طلب انضمام معلم'}
-          description="أدخل بياناتك بدقة، وستقوم إدارة الأكاديمية بمراجعتها وإرسال بيانات الدخول على واتساب"
+          preventOutsideClose={Boolean(regSubmitted)}
+          hideClose={Boolean(regSubmitted?.autoApproved)}
+          title={
+            regSubmitted
+              ? regSubmitted.autoApproved
+                ? 'تم تفعيل حسابك بنجاح!'
+                : 'تم استلام طلب التسجيل بنجاح'
+              : regType === 'student'
+              ? 'تسجيل طالب جديد'
+              : 'طلب انضمام معلم'
+          }
+          description={
+            regSubmitted
+              ? undefined
+              : 'أدخل بياناتك بدقة، وستقوم إدارة الأكاديمية بمراجعتها وإرسال بيانات الدخول على واتساب'
+          }
         >
-          <form onSubmit={handleRegistration} className="space-y-4" noValidate>
+          {regSubmitted ? (
+            regSubmitted.autoApproved && regSubmitted.seat && regSubmitted.plainPin ? (
+              <div className="space-y-4 text-center">
+                <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[var(--okbg)] text-[var(--ok)]">
+                  <KeyRound className="h-7 w-7" strokeWidth={1.9} />
+                </div>
+                <div className="space-y-1">
+                  <Badge variant="success">تم التفعيل الفوري</Badge>
+                  <p className="text-sm text-muted-foreground leading-relaxed">
+                    أهلاً بك يا <strong className="text-foreground">{regSubmitted.name}</strong>، احتفظ ببيانات دخولك التالية لأن الرقم السري لن يُعرض مرة أخرى:
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3 rounded-2xl border border-border bg-muted/60 p-4">
+                  <div>
+                    <div className="text-xs font-semibold text-muted-foreground">رقم الجلوس</div>
+                    <div dir="ltr" className="text-2xl font-extrabold text-[var(--g)] tabular-nums select-all">
+                      {regSubmitted.seat}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-xs font-semibold text-muted-foreground">الرقم السري</div>
+                    <div dir="ltr" className="text-2xl font-extrabold text-[var(--part)] tabular-nums select-all">
+                      {regSubmitted.plainPin}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <Button
+                    type="button"
+                    size="lg"
+                    variant="outline"
+                    className="w-full"
+                    onClick={async () => {
+                      const ok = await copyToClipboard(
+                        `بيانات دخولي على منصة أكاديمية ابن مسعود:\nرقم الجلوس: ${regSubmitted.seat}\nالرقم السري: ${regSubmitted.plainPin}`
+                      );
+                      if (ok) {
+                        setRegCopied(true);
+                        toast.success('تم نسخ رقم الجلوس والرقم السري');
+                      }
+                    }}
+                  >
+                    {regCopied ? <Check className="h-4 w-4 text-[var(--ok)]" /> : <Copy className="h-4 w-4" />}
+                    <span>{regCopied ? 'تم النسخ ✓' : 'نسخ بيانات الدخول'}</span>
+                  </Button>
+                  <Button
+                    type="button"
+                    size="lg"
+                    className="w-full"
+                    onClick={() => {
+                      setMode('student');
+                      setSeat(String(regSubmitted.seat));
+                      setPin(regSubmitted.plainPin || '');
+                      setFieldErrors({});
+                      closeRegModal();
+                    }}
+                  >
+                    الدخول الآن ببياناتي
+                  </Button>
+                  <Button type="button" variant="ghost" className="w-full" onClick={closeRegModal}>
+                    حسناً، فهمت
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-4 text-center">
+                <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[var(--okbg)] text-[var(--ok)]">
+                  <CheckCircle2 className="h-8 w-8" strokeWidth={1.9} />
+                </div>
+
+                <div className="space-y-2">
+                  <Badge variant="gold">طلبك قيد المراجعة</Badge>
+                  <p className="text-sm leading-relaxed text-foreground">
+                    شكراً لك يا <strong>{regSubmitted.name}</strong>، تم إرسال طلبك بنجاح إلى إدارة أكاديمية ابن مسعود.
+                  </p>
+                  <p className="text-sm leading-relaxed text-muted-foreground">
+                    بمجرد مراجعة الطلب واعتماده، سيصلك{' '}
+                    <strong className="text-foreground">
+                      {regSubmitted.type === 'teacher' ? 'كود المعلم والرقم السري' : 'رقم الجلوس والرقم السري'}
+                    </strong>{' '}
+                    عبر واتساب على الرقم الذي أدخلته:
+                  </p>
+                  <div
+                    dir="ltr"
+                    className="mx-auto inline-flex items-center rounded-xl border border-border bg-muted px-4 py-2 text-base font-extrabold text-[var(--g)] tabular-nums"
+                  >
+                    {regSubmitted.phone}
+                  </div>
+                </div>
+
+                <div className="space-y-2 pt-1">
+                  {adminWaPhone && (
+                    <Button
+                      type="button"
+                      size="lg"
+                      variant="outline"
+                      className="w-full"
+                      onClick={() =>
+                        void openExternalUrl(
+                          waLink(
+                            adminWaPhone,
+                            `السلام عليكم، سجّلت طلباً جديداً على منصة أكاديمية ابن مسعود:\nالاسم: ${regSubmitted.name}\nالهاتف: ${regSubmitted.phone}`
+                          )
+                        )
+                      }
+                    >
+                      <ExternalLink className="h-4 w-4" />
+                      <span>مراسلة الإدارة عبر واتساب (اختياري)</span>
+                    </Button>
+                  )}
+                  <Button type="button" size="lg" className="w-full" onClick={closeRegModal}>
+                    حسناً، فهمت
+                  </Button>
+                </div>
+              </div>
+            )
+          ) : (
+            <form onSubmit={handleRegistration} className="space-y-4" noValidate>
             <div className="grid grid-cols-2 gap-2 rounded-xl bg-muted p-1">
               <button
                 type="button"
@@ -503,11 +683,12 @@ export function LoginView({
               <Textarea value={regNotes} onChange={(e) => setRegNotes(e.target.value)} placeholder="أي تفاصيل إضافية للإدارة..." />
             </div>
 
-            <Button type="submit" size="lg" className="w-full" disabled={regLoading}>
-              {regLoading ? <Loader2 className="h-5 w-5 animate-spin" /> : <UserPlus className="h-5 w-5" strokeWidth={1.9} />}
-              <span>إرسال طلب التسجيل</span>
-            </Button>
-          </form>
+              <Button type="submit" size="lg" className="w-full" disabled={regLoading}>
+                {regLoading ? <Loader2 className="h-5 w-5 animate-spin" /> : <UserPlus className="h-5 w-5" strokeWidth={1.9} />}
+                <span>إرسال طلب التسجيل</span>
+              </Button>
+            </form>
+          )}
         </DialogContent>
       </Dialog>
     </div>

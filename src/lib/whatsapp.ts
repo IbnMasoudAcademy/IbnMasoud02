@@ -1,5 +1,42 @@
 import { firstName, nd } from './utils';
 
+export const DEFAULT_PUBLIC_APP_URL =
+  import.meta.env.VITE_PUBLIC_APP_URL || 'https://ibnmasoudacademy.github.io/IbnMasoud02/';
+
+let cachedPublicAppUrl: string = DEFAULT_PUBLIC_APP_URL;
+
+/**
+ * Ensures WhatsApp messages NEVER emit `https://localhost`, `127.0.0.1`, or `capacitor://`
+ * (which Android Capacitor WebView reports as `window.location.origin`).
+ */
+export function resolvePublicAppUrl(candidate?: string | null): string {
+  const raw = String(candidate ?? '').trim();
+  if (!raw) return DEFAULT_PUBLIC_APP_URL;
+  const lower = raw.toLowerCase();
+  if (
+    lower.includes('localhost') ||
+    lower.includes('127.0.0.1') ||
+    lower.includes('0.0.0.0') ||
+    lower.startsWith('capacitor://') ||
+    lower.startsWith('ionic://') ||
+    lower.startsWith('file://')
+  ) {
+    return DEFAULT_PUBLIC_APP_URL;
+  }
+  if (!/^https?:\/\/[^\s]+$/i.test(raw)) {
+    return DEFAULT_PUBLIC_APP_URL;
+  }
+  return raw;
+}
+
+export function setCachedPublicAppUrl(url?: string | null): void {
+  cachedPublicAppUrl = resolvePublicAppUrl(url);
+}
+
+export function getCachedPublicAppUrl(): string {
+  return cachedPublicAppUrl;
+}
+
 export function waNum(phone: string): string {
   let d = nd(phone).replace(/\D/g, '');
   if (d.startsWith('00')) d = d.slice(2);
@@ -45,7 +82,9 @@ export function buildWaMessage(
   }
 ): string {
   const first = firstName(ctx.name || '');
-  const appUrl = ctx.appUrl || (typeof window !== 'undefined' ? window.location.origin + window.location.pathname : '');
+  const browserFallback =
+    typeof window !== 'undefined' ? `${window.location.origin}${window.location.pathname}` : '';
+  const appUrl = resolvePublicAppUrl(ctx.appUrl || cachedPublicAppUrl || browserFallback);
   const sign = ctx.signature || 'إدارة أكاديمية ابن مسعود للعلوم الشرعية';
   const appTitle = ctx.appTitle || 'أكاديمية ابن مسعود';
   const course = ctx.courseName || 'أكاديمية ابن مسعود';

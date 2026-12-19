@@ -11,6 +11,19 @@ const config: CapacitorConfig = {
     allowMixedContent: false,
     backgroundColor: '#0F5132',
   },
+  plugins: {
+    Keyboard: {
+      resize: 'body',
+      resizeOnFullScreen: true,
+    },
+    StatusBar: {
+      overlaysWebView: false,
+      backgroundColor: '#FAFBF9',
+    },
+    LocalNotifications: {
+      iconColor: '#0F5132',
+    },
+  },
 };
 
 export default config;

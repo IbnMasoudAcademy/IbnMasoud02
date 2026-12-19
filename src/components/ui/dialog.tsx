@@ -2,6 +2,7 @@ import * as React from 'react';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { X } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { scrollInputIntoView } from '@/lib/nativeAndroid';
 
 export const Dialog = DialogPrimitive.Root;
 export const DialogTrigger = DialogPrimitive.Trigger;
@@ -13,16 +14,45 @@ export function DialogContent({
   title,
   description,
   sheet = false,
+  preventOutsideClose = false,
+  hideClose = false,
+  onPointerDownOutside,
+  onInteractOutside,
+  onEscapeKeyDown,
   ...props
 }: React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content> & {
   title?: string;
   description?: string;
   sheet?: boolean;
+  preventOutsideClose?: boolean;
+  hideClose?: boolean;
 }) {
   return (
     <DialogPrimitive.Portal>
       <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px] data-[state=open]:animate-in data-[state=closed]:animate-out" />
       <DialogPrimitive.Content
+        data-prevent-outside-close={preventOutsideClose ? 'true' : undefined}
+        onFocusCapture={(e) => {
+          if (
+            sheet &&
+            e.target instanceof HTMLElement &&
+            (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')
+          ) {
+            scrollInputIntoView(e.target);
+          }
+        }}
+        onPointerDownOutside={(e) => {
+          if (preventOutsideClose) e.preventDefault();
+          onPointerDownOutside?.(e);
+        }}
+        onInteractOutside={(e) => {
+          if (preventOutsideClose) e.preventDefault();
+          onInteractOutside?.(e);
+        }}
+        onEscapeKeyDown={(e) => {
+          if (preventOutsideClose) e.preventDefault();
+          onEscapeKeyDown?.(e);
+        }}
         className={cn(
           'fixed z-50 bg-card text-foreground border border-border shadow-2xl outline-none flex flex-col max-h-[90dvh]',
           sheet
@@ -48,12 +78,14 @@ export function DialogContent({
               </DialogPrimitive.Description>
             )}
           </div>
-          <DialogPrimitive.Close
-            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-muted-foreground hover:bg-muted hover:text-foreground transition-colors cursor-pointer"
-            aria-label="إغلاق"
-          >
-            <X className="h-5 w-5" />
-          </DialogPrimitive.Close>
+          {!hideClose && (
+            <DialogPrimitive.Close
+              className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-muted-foreground hover:bg-muted hover:text-foreground transition-colors cursor-pointer"
+              aria-label="إغلاق"
+            >
+              <X className="h-5 w-5" />
+            </DialogPrimitive.Close>
+          )}
         </div>
         <div className="overflow-y-auto px-4 py-4 flex-1">{children}</div>
       </DialogPrimitive.Content>
