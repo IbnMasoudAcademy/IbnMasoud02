@@ -572,9 +572,10 @@ export function AdminSupervisorDrawer({
                   />
                   <Input
                     type="tel"
+                    inputMode="tel"
                     dir="ltr"
                     className="text-right tabular-nums"
-                    placeholder="رقم الهاتف (01xxxxxxxxx)"
+                    placeholder="رقم الهاتف (010... أو +966...)"
                     value={newStaffPhone}
                     onChange={(e) => setNewStaffPhone(e.target.value)}
                   />

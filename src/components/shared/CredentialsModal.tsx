@@ -45,6 +45,7 @@ export function CredentialsModal({
   const waMessage = buildWaMessage('login', {
     name: credentials.name,
     seat: credentials.code,
+    codeLabel,
     pin: credentials.pin,
   });
   const waHref = credentials.phone ? waLink(credentials.phone, waMessage) : '';

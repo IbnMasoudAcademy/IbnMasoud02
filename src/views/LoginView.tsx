@@ -648,11 +648,13 @@ export function LoginView({
             </div>
 
             <div className="space-y-1.5">
-              <label className="flex items-center justify-between text-sm font-semibold">
+              <label htmlFor="reg-name" className="flex items-center justify-between text-sm font-semibold">
                 <span>الاسم الكامل (ثنائي أو ثلاثي)</span>
                 <span className="text-xs text-[var(--no)]">* مطلوب</span>
               </label>
               <Input
+                id="reg-name"
+                required
                 value={regName}
                 onChange={(e) => {
                   setRegName(e.target.value);
@@ -664,13 +666,16 @@ export function LoginView({
             </div>
 
             <div className="space-y-1.5">
-              <label className="flex items-center justify-between text-sm font-semibold">
+              <label htmlFor="reg-phone" className="flex items-center justify-between text-sm font-semibold">
                 <span>رقم الهاتف (واتساب)</span>
                 <span className="text-xs text-[var(--no)]">* مطلوب</span>
               </label>
               <Input
+                id="reg-phone"
+                required
                 type="tel"
-                inputMode="numeric"
+                inputMode="tel"
+                autoComplete="tel"
                 dir="ltr"
                 className="text-right tabular-nums"
                 value={regPhone}
@@ -678,17 +683,21 @@ export function LoginView({
                   setRegPhone(e.target.value);
                   if (regErrors.phone) setRegErrors((p) => ({ ...p, phone: undefined }));
                 }}
-                placeholder="01xxxxxxxxx"
+                placeholder="010xxxxxxxx أو +9665xxxxxxx"
               />
+              <p className="text-xs text-muted-foreground">
+                يدعم الأرقام المصرية (010 / 011 / 012 / 015) والأرقام الدولية مع رمز الدولة (+966 / +971 / 00...).
+              </p>
               {regErrors.phone && <p className="text-sm font-medium text-[var(--no)]">{regErrors.phone}</p>}
             </div>
 
             <div className="space-y-1.5">
-              <label className="flex items-center justify-between gap-2 text-sm font-semibold">
+              <label htmlFor="reg-email" className="flex items-center justify-between gap-2 text-sm font-semibold">
                 <span>البريد الإلكتروني</span>
                 <span className="text-xs text-muted-foreground">(اختياري — لاستلام بيانات الدخول تلقائياً)</span>
               </label>
               <Input
+                id="reg-email"
                 type="email"
                 dir="ltr"
                 className="text-right"
@@ -714,11 +723,11 @@ export function LoginView({
 
             {regType === 'student' ? (
               <div className="space-y-1.5">
-                <label className="flex items-center justify-between text-sm font-semibold">
+                <label htmlFor="reg-class" className="flex items-center justify-between text-sm font-semibold">
                   <span>الفرقة الدراسية</span>
                   <span className="text-xs text-[var(--no)]">* مطلوب</span>
                 </label>
-                <SelectNative value={regClassId} onChange={(e) => setRegClassId(e.target.value)}>
+                <SelectNative id="reg-class" value={regClassId} onChange={(e) => setRegClassId(e.target.value)}>
                   {classes.map((c) => (
                     <option key={c.class_id} value={c.class_id}>
                       {c.name}
@@ -728,11 +737,12 @@ export function LoginView({
               </div>
             ) : (
               <div className="space-y-1.5">
-                <label className="flex items-center justify-between text-sm font-semibold">
+                <label htmlFor="reg-subject" className="flex items-center justify-between text-sm font-semibold">
                   <span>المادة / التخصص</span>
                   <span className="text-xs text-muted-foreground">(اختياري)</span>
                 </label>
                 <Input
+                  id="reg-subject"
                   value={regSubject}
                   onChange={(e) => setRegSubject(e.target.value)}
                   placeholder="مثال: الفقه الميسر / حلقة التلاوة"
@@ -741,11 +751,11 @@ export function LoginView({
             )}
 
             <div className="space-y-1.5">
-              <label className="flex items-center justify-between text-sm font-semibold">
+              <label htmlFor="reg-notes" className="flex items-center justify-between text-sm font-semibold">
                 <span>ملاحظات إضافية</span>
                 <span className="text-xs text-muted-foreground">(اختياري)</span>
               </label>
-              <Textarea value={regNotes} onChange={(e) => setRegNotes(e.target.value)} placeholder="أي تفاصيل إضافية للإدارة..." />
+              <Textarea id="reg-notes" value={regNotes} onChange={(e) => setRegNotes(e.target.value)} placeholder="أي تفاصيل إضافية للإدارة..." />
             </div>
 
               <Button type="submit" size="lg" className="w-full" disabled={regLoading}>

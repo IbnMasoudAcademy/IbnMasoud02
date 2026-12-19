@@ -64,6 +64,7 @@ export function buildWaMessage(
   ctx: {
     name?: string;
     seat?: number | string;
+    codeLabel?: string;
     pin?: string;
     courseName?: string;
     appTitle?: string;
@@ -93,7 +94,7 @@ export function buildWaMessage(
 
   switch (key) {
     case 'login':
-      return `السلام عليكم يا ${first}،\nهذه بيانات دخولك على تطبيق ${appTitle}:\nالرابط: ${appUrl}\nرقم الجلوس: ${ctx.seat}\nالرقم السري: ${ctx.pin}\nاحتفظ بالرقم السري لنفسك ولا تعطه لأحد.\n\n${sign}`;
+      return `السلام عليكم يا ${first}،\nهذه بيانات دخولك على تطبيق ${appTitle}:\nالرابط: ${appUrl}\n${ctx.codeLabel || 'رقم الجلوس'}: ${ctx.seat}\nالرقم السري: ${ctx.pin}\nاحتفظ بالرقم السري لنفسك ولا تعطه لأحد.\n\n${sign}`;
     case 'remind':
       return `السلام عليكم يا ${first}،\nتذكير بمراجعة مادة ${course} على تطبيق ${appTitle}.\nنسبة إتقانك الحالية: ${ctx.overall ?? 0}% — وتكفيك ربع ساعة يومياً للمداومة.\nرابط التطبيق: ${appUrl}\nرقم الجلوس: ${ctx.seat}\n\n${sign}`;
     case 'result':
