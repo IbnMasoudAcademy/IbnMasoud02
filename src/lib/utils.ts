@@ -84,6 +84,18 @@ export function isValidPhone(raw: unknown): boolean {
 /** Backwards-compatible alias for `isValidPhone` */
 export const phoneOk = isValidPhone;
 
+export function normalizeEmail(raw: unknown): string {
+  return String(raw ?? '').trim().toLowerCase();
+}
+
+/** Optional email validator: empty is valid; non-empty must match standard email format */
+export function isValidOptionalEmail(raw: unknown): boolean {
+  const clean = normalizeEmail(raw);
+  if (!clean) return true;
+  if (clean.length > 254) return false;
+  return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(clean);
+}
+
 export function relDays(isoOrMs: string | number | null | undefined): string {
   if (!isoOrMs) return 'لم يبدأ';
   const ms = typeof isoOrMs === 'number' ? isoOrMs : new Date(isoOrMs).getTime();

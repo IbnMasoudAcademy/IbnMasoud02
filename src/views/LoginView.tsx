@@ -10,6 +10,7 @@ import {
   HelpCircle,
   KeyRound,
   Loader2,
+  MailCheck,
   Moon,
   ShieldCheck,
   Sun,
@@ -20,7 +21,7 @@ import { callAuthLogin, supabase } from '@/lib/supabase';
 import { copyToClipboard } from '@/lib/clipboard';
 import type { AuthProfile, ClassRow, StaffAssignment } from '@/lib/types';
 import { FONT_LABEL_AR, type FontSizeKey, type ThemeMode } from '@/lib/theme';
-import { isValidPhone, nd, normalizePhone } from '@/lib/utils';
+import { isValidOptionalEmail, isValidPhone, nd, normalizeEmail, normalizePhone } from '@/lib/utils';
 import { setCachedPublicAppUrl, waLink, waShare } from '@/lib/whatsapp';
 import { openExternalUrl } from '@/lib/nativeLinks';
 import { Button } from '@/components/ui/button';
@@ -59,15 +60,18 @@ export function LoginView({
   const [regType, setRegType] = useState<'student' | 'teacher'>('student');
   const [regName, setRegName] = useState('');
   const [regPhone, setRegPhone] = useState('');
+  const [regEmail, setRegEmail] = useState('');
   const [regClassId, setRegClassId] = useState('prep');
   const [regSubject, setRegSubject] = useState('');
   const [regNotes, setRegNotes] = useState('');
-  const [regErrors, setRegErrors] = useState<{ name?: string; phone?: string }>({});
+  const [regErrors, setRegErrors] = useState<{ name?: string; phone?: string; email?: string }>({});
   const [regLoading, setRegLoading] = useState(false);
   const [regSubmitted, setRegSubmitted] = useState<{
     type: 'student' | 'teacher';
     name: string;
     phone: string;
+    email?: string;
+    emailSent?: boolean;
     autoApproved: boolean;
     seat?: number;
     plainPin?: string;
@@ -164,14 +168,17 @@ export function LoginView({
 
   const handleRegistration = async (e: React.FormEvent) => {
     e.preventDefault();
-    const errs: { name?: string; phone?: string } = {};
+    const errs: { name?: string; phone?: string; email?: string } = {};
     if (regName.trim().split(/\s+/).length < 2) {
       errs.name = 'يرجى كتابة الاسم ثنائياً أو ثلاثياً على الأقل';
     }
     if (!isValidPhone(regPhone)) {
       errs.phone = 'أدخل رقم هاتف مصري صحيح (مثل 010... أو +2010...) أو رقم دولي يبدأ بـ + أو 00';
     }
-    if (errs.name || errs.phone) {
+    if (!isValidOptionalEmail(regEmail)) {
+      errs.email = 'يرجى إدخال بريد إلكتروني صحيح (مثل name@example.com) أو تركه فارغاً';
+    }
+    if (errs.name || errs.phone || errs.email) {
       setRegErrors(errs);
       return;
     }
@@ -180,6 +187,7 @@ export function LoginView({
     setRegLoading(true);
     try {
       const cleanRegPhone = normalizePhone(regPhone);
+      const cleanRegEmail = normalizeEmail(regEmail);
       const res = await callAuthLogin<{
         id?: string;
         auto_approved?: boolean;
@@ -187,11 +195,15 @@ export function LoginView({
         plain_pin?: string;
         name?: string;
         phone?: string;
+        email?: string;
+        email_sent?: boolean;
+        email_address?: string | null;
       }>({
         action: 'submit_registration',
         request_type: regType,
         name: regName,
         phone: cleanRegPhone,
+        email: cleanRegEmail,
         class_id: regType === 'student' ? regClassId : null,
         subject_note: regSubject,
         notes: regNotes,
@@ -205,12 +217,15 @@ export function LoginView({
         type: regType,
         name: res.name || regName.trim(),
         phone: res.phone || cleanRegPhone,
+        email: res.email_address || res.email || cleanRegEmail || undefined,
+        emailSent: Boolean(res.email_sent),
         autoApproved: Boolean(res.auto_approved && res.seat && res.plain_pin),
         seat: res.seat,
         plainPin: res.plain_pin,
       });
       setRegName('');
       setRegPhone('');
+      setRegEmail('');
       setRegSubject('');
       setRegNotes('');
     } finally {
@@ -498,6 +513,15 @@ export function LoginView({
                   </div>
                 </div>
 
+                {regSubmitted.emailSent && regSubmitted.email && (
+                  <div className="flex items-center justify-center gap-2 rounded-xl border border-[var(--ok)]/40 bg-[var(--okbg)] p-3 text-xs font-semibold text-[var(--ok)]">
+                    <MailCheck className="h-4 w-4 shrink-0" />
+                    <span>
+                      تم الإرسال تلقائياً إلى بريدك: <strong dir="ltr">{regSubmitted.email}</strong>
+                    </span>
+                  </div>
+                )}
+
                 <div className="space-y-2">
                   <Button
                     type="button"
@@ -552,13 +576,25 @@ export function LoginView({
                     <strong className="text-foreground">
                       {regSubmitted.type === 'teacher' ? 'كود المعلم والرقم السري' : 'رقم الجلوس والرقم السري'}
                     </strong>{' '}
-                    عبر واتساب على الرقم الذي أدخلته:
+                    {regSubmitted.email
+                      ? 'تلقائياً على بريدك الإلكتروني أو عبر واتساب:'
+                      : 'عبر واتساب على الرقم الذي أدخلته:'}
                   </p>
-                  <div
-                    dir="ltr"
-                    className="mx-auto inline-flex items-center rounded-xl border border-border bg-muted px-4 py-2 text-base font-extrabold text-[var(--g)] tabular-nums"
-                  >
-                    {regSubmitted.phone}
+                  <div className="flex flex-col items-center gap-1.5">
+                    <div
+                      dir="ltr"
+                      className="inline-flex items-center rounded-xl border border-border bg-muted px-4 py-2 text-base font-extrabold text-[var(--g)] tabular-nums"
+                    >
+                      {regSubmitted.phone}
+                    </div>
+                    {regSubmitted.email && (
+                      <div
+                        dir="ltr"
+                        className="inline-flex items-center rounded-xl border border-[var(--ok)]/35 bg-[var(--okbg)] px-3.5 py-1.5 text-sm font-bold text-[var(--ok)]"
+                      >
+                        {regSubmitted.email}
+                      </div>
+                    )}
                   </div>
                 </div>
 
@@ -645,6 +681,35 @@ export function LoginView({
                 placeholder="01xxxxxxxxx"
               />
               {regErrors.phone && <p className="text-sm font-medium text-[var(--no)]">{regErrors.phone}</p>}
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="flex items-center justify-between gap-2 text-sm font-semibold">
+                <span>البريد الإلكتروني</span>
+                <span className="text-xs text-muted-foreground">(اختياري — لاستلام بيانات الدخول تلقائياً)</span>
+              </label>
+              <Input
+                type="email"
+                dir="ltr"
+                className="text-right"
+                autoComplete="email"
+                value={regEmail}
+                onChange={(e) => {
+                  setRegEmail(e.target.value);
+                  if (regErrors.email) setRegErrors((p) => ({ ...p, email: undefined }));
+                }}
+                onBlur={() => {
+                  if (regEmail.trim() && !isValidOptionalEmail(regEmail)) {
+                    setRegErrors((p) => ({
+                      ...p,
+                      email: 'يرجى إدخال بريد إلكتروني صحيح (مثل name@example.com) أو تركه فارغاً',
+                    }));
+                  }
+                }}
+                aria-invalid={Boolean(regErrors.email)}
+                placeholder="name@example.com"
+              />
+              {regErrors.email && <p className="text-sm font-medium text-[var(--no)]">{regErrors.email}</p>}
             </div>
 
             {regType === 'student' ? (

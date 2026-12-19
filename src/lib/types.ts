@@ -115,6 +115,7 @@ export interface StudentRow {
   name: string;
   class_id: string;
   phone: string;
+  email?: string;
   is_active: boolean;
   is_coordinator?: boolean;
   chat_muted_until?: string | null;
@@ -159,6 +160,7 @@ export interface StaffUserRow {
   teacher_id: string;
   name: string;
   phone: string;
+  email?: string;
   role: StaffRole;
   is_active: boolean;
   last_login_at: string | null;
@@ -170,6 +172,7 @@ export interface RegistrationRequestRow {
   request_type: 'student' | 'teacher';
   name: string;
   phone: string;
+  email?: string;
   class_id: string | null;
   subject_note: string;
   notes: string;

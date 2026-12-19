@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { AlertTriangle, Check, Copy, ExternalLink, KeyRound } from 'lucide-react';
+import { AlertTriangle, Check, Copy, ExternalLink, KeyRound, Mail, MailCheck, MailWarning } from 'lucide-react';
 import { toast } from 'sonner';
 import { copyToClipboard } from '@/lib/clipboard';
 import { buildWaMessage, getCachedPublicAppUrl, waLink } from '@/lib/whatsapp';
@@ -13,6 +13,9 @@ export interface CredentialsPayload {
   accountType: 'student' | 'staff';
   name: string;
   phone?: string;
+  email?: string | null;
+  emailSent?: boolean;
+  emailReason?: string | null;
   code: string;
   pin: string;
 }
@@ -84,6 +87,11 @@ export function CredentialsModal({
                 {credentials.phone}
               </div>
             )}
+            {credentials.email && (
+              <div dir="ltr" className="text-xs text-muted-foreground">
+                {credentials.email}
+              </div>
+            )}
           </div>
 
           <div className="grid grid-cols-2 gap-3 rounded-2xl border border-border bg-muted/60 p-4 text-center">
@@ -100,6 +108,34 @@ export function CredentialsModal({
               </div>
             </div>
           </div>
+
+          {credentials.emailSent && credentials.email ? (
+            <div className="flex items-start gap-2 rounded-xl border border-[var(--ok)]/40 bg-[var(--okbg)] p-3 text-xs font-semibold text-[var(--ok)]">
+              <MailCheck className="h-4 w-4 shrink-0 mt-0.5" />
+              <div className="leading-relaxed">
+                <span>تم الإرسال تلقائياً إلى البريد: </span>
+                <span dir="ltr" className="inline-block font-bold underline">
+                  {credentials.email}
+                </span>
+              </div>
+            </div>
+          ) : credentials.email && credentials.emailSent === false ? (
+            <div className="flex items-start gap-2 rounded-xl border border-[var(--gold)]/45 bg-[var(--partbg)] p-3 text-xs font-semibold text-[var(--part)]">
+              <MailWarning className="h-4 w-4 shrink-0 mt-0.5" />
+              <span className="leading-relaxed">
+                {credentials.emailReason === 'relay_not_configured'
+                  ? 'خدمة البريد التلقائي غير مُفعّلة بعد على الخادم — يرجى إرسال البيانات عبر واتساب أو نسخها أدناه.'
+                  : 'تعذّر إرسال البريد التلقائي — يرجى إرسال البيانات عبر واتساب أو نسخها أدناه.'}
+              </span>
+            </div>
+          ) : credentials.emailSent === false ? (
+            <div className="flex items-start gap-2 rounded-xl border border-border bg-muted/40 p-3 text-xs font-medium text-muted-foreground">
+              <Mail className="h-4 w-4 shrink-0 mt-0.5" />
+              <span className="leading-relaxed">
+                لم يُسجَّل بريد إلكتروني لهذا الحساب — استخدم زر واتساب أو النسخ أدناه لإرسال بيانات الدخول.
+              </span>
+            </div>
+          ) : null}
 
           <div className="flex items-start gap-2 rounded-xl border border-[var(--gold)]/45 bg-[var(--partbg)] p-3 text-xs font-semibold text-[var(--part)]">
             <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />

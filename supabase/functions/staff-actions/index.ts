@@ -1,4 +1,10 @@
 import { createClient } from 'jsr:@supabase/supabase-js@2';
+import {
+  isValidEmail,
+  normalizeEmail,
+  resolveSafePwaUrl,
+  sendCredentialsEmail,
+} from '../_shared/sendEmail.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -163,6 +169,11 @@ async function nextSeat(admin: ReturnType<typeof createClient>): Promise<number>
   return top?.seat ? Math.max(firstSeat, top.seat + 1) : firstSeat;
 }
 
+async function getPwaUrl(admin: ReturnType<typeof createClient>): Promise<string> {
+  const { data } = await admin.from('app_settings').select('value').eq('key', 'app_url').maybeSingle();
+  return resolveSafePwaUrl(data?.value);
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: corsHeaders });
@@ -224,10 +235,12 @@ Deno.serve(async (req: Request) => {
     if (action === 'add_student') {
       const name = String(body.name || '').trim().replace(/\s+/g, ' ');
       const phone = normalizePhone(body.phone);
+      const email = normalizeEmail(body.email);
       const classId = String(body.class_id || '').trim();
       if (!canAccessClass(ctx, classId)) return json({ ok: false, msg: 'لا تملك صلاحية على هذه الفرقة' }, 403);
       if (name.split(' ').length < 2) return json({ ok: false, msg: 'اكتب الاسم ثنائياً على الأقل' });
       if (!isValidPhone(body.phone)) return json({ ok: false, msg: 'رقم الهاتف غير صحيح (أدخل رقماً مصرياً أو دولياً يبدأ بـ + أو 00)' });
+      if (email && !isValidEmail(email)) return json({ ok: false, msg: 'يرجى إدخال بريد إلكتروني صحيح أو تركه فارغاً' });
 
       const { data: dupPhone } = await admin.from('students').select('seat, name').eq('phone', phone).maybeSingle();
       if (dupPhone) {
@@ -250,7 +263,7 @@ Deno.serve(async (req: Request) => {
 
       const { data: student, error } = await admin
         .from('students')
-        .insert({ seat, name, phone, class_id: classId, is_active: true, added_by: ctx.name })
+        .insert({ seat, name, phone, email, class_id: classId, is_active: true, added_by: ctx.name })
         .select('*')
         .single();
       if (error) throw error;
@@ -262,8 +275,30 @@ Deno.serve(async (req: Request) => {
         pin_salt: salt,
       });
 
-      await writeAudit(admin, ctx, 'add_student', 'student', String(seat), { name, class_id: classId });
-      return json({ ok: true, student, plain_pin: plainPin });
+      const pwaUrl = await getPwaUrl(admin);
+      const emailRes = await sendCredentialsEmail({
+        to: email,
+        name,
+        accountType: 'student',
+        code: String(seat),
+        pin: plainPin,
+        isReset: false,
+        pwaUrl,
+      });
+
+      await writeAudit(admin, ctx, 'add_student', 'student', String(seat), {
+        name,
+        class_id: classId,
+        email_sent: emailRes.sent,
+      });
+      return json({
+        ok: true,
+        student,
+        plain_pin: plainPin,
+        email_sent: emailRes.sent,
+        email_address: email || null,
+        email_reason: emailRes.reason || null,
+      });
     }
 
     // -------------------------------------------------------------------------
@@ -353,6 +388,11 @@ Deno.serve(async (req: Request) => {
         if (rawPh && !isValidPhone(rawPh)) return json({ ok: false, msg: 'رقم الهاتف غير صحيح' });
         patch.phone = ph;
       }
+      if (body.email !== undefined) {
+        const em = normalizeEmail(body.email);
+        if (em && !isValidEmail(em)) return json({ ok: false, msg: 'يرجى إدخال بريد إلكتروني صحيح أو تركه فارغاً' });
+        patch.email = em;
+      }
       if (body.class_id !== undefined && isAdmin(ctx)) patch.class_id = String(body.class_id);
       if (body.is_active !== undefined) patch.is_active = Boolean(body.is_active);
       if (body.is_coordinator !== undefined) {
@@ -368,6 +408,9 @@ Deno.serve(async (req: Request) => {
       }
 
       let plainPin: string | undefined;
+      let emailSent = false;
+      let emailReason: string | null = null;
+      const targetEmail = typeof patch.email === 'string' ? patch.email : normalizeEmail(st.email);
       if (body.regen_pin) {
         plainPin = generatePin(4);
         const salt = randomSalt();
@@ -379,13 +422,31 @@ Deno.serve(async (req: Request) => {
           pin_salt: salt,
           updated_at: new Date().toISOString(),
         });
+        const pwaUrl = await getPwaUrl(admin);
+        const emailRes = await sendCredentialsEmail({
+          to: targetEmail,
+          name: String(patch.name || st.name),
+          accountType: 'student',
+          code: String(seat),
+          pin: plainPin,
+          isReset: true,
+          pwaUrl,
+        });
+        emailSent = emailRes.sent;
+        emailReason = emailRes.reason || null;
       }
 
       await writeAudit(admin, ctx, 'update_student', 'student', String(seat), {
         ...patch,
         regen_pin: Boolean(body.regen_pin),
       });
-      return json({ ok: true, plain_pin: plainPin });
+      return json({
+        ok: true,
+        plain_pin: plainPin,
+        email_sent: emailSent,
+        email_address: targetEmail || null,
+        email_reason: emailReason,
+      });
     }
 
     // -------------------------------------------------------------------------
@@ -396,7 +457,11 @@ Deno.serve(async (req: Request) => {
         return json({ ok: false, msg: 'إعادة تعيين الرقم السري للطالب متاحة للمدير والمشرفين فقط' }, 403);
       }
       const seat = Number(body.seat);
-      const { data: st } = await admin.from('students').select('seat, name, phone, class_id').eq('seat', seat).maybeSingle();
+      const { data: st } = await admin
+        .from('students')
+        .select('seat, name, phone, email, class_id')
+        .eq('seat', seat)
+        .maybeSingle();
       if (!st) return json({ ok: false, msg: 'الطالب غير موجود' }, 404);
       if (!canAccessClass(ctx, st.class_id)) return json({ ok: false, msg: 'لا تملك صلاحية على هذا الطالب' }, 403);
 
@@ -415,11 +480,34 @@ Deno.serve(async (req: Request) => {
       // Also clear any brute-force lockout so the student can log in immediately
       await admin.from('login_attempts').delete().eq('identifier', `student:${seat}`);
 
+      const studentEmail = normalizeEmail(st.email);
+      const pwaUrl = await getPwaUrl(admin);
+      const emailRes = await sendCredentialsEmail({
+        to: studentEmail,
+        name: st.name,
+        accountType: 'student',
+        code: String(st.seat),
+        pin: plainPin,
+        isReset: true,
+        pwaUrl,
+      });
+
       await writeAudit(admin, ctx, 'reset_student_pin', 'student', String(seat), {
         name: st.name,
         class_id: st.class_id,
+        email_sent: emailRes.sent,
       });
-      return json({ ok: true, seat: st.seat, name: st.name, phone: st.phone, plain_pin: plainPin });
+      return json({
+        ok: true,
+        seat: st.seat,
+        name: st.name,
+        phone: st.phone,
+        email: studentEmail,
+        plain_pin: plainPin,
+        email_sent: emailRes.sent,
+        email_address: studentEmail || null,
+        email_reason: emailRes.reason || null,
+      });
     }
 
     // -------------------------------------------------------------------------
@@ -433,7 +521,7 @@ Deno.serve(async (req: Request) => {
       if (!tid) return json({ ok: false, msg: 'كود المعلم أو المشرف مطلوب' }, 400);
       const { data: target } = await admin
         .from('staff_users')
-        .select('teacher_id, name, phone, role')
+        .select('teacher_id, name, phone, email, role')
         .ilike('teacher_id', tid)
         .maybeSingle();
       if (!target) return json({ ok: false, msg: 'حساب الكادر غير موجود' }, 404);
@@ -455,16 +543,33 @@ Deno.serve(async (req: Request) => {
 
       await admin.from('login_attempts').delete().eq('identifier', `staff:${target.teacher_id.toUpperCase()}`);
 
+      const staffEmail = normalizeEmail(target.email);
+      const pwaUrl = await getPwaUrl(admin);
+      const emailRes = await sendCredentialsEmail({
+        to: staffEmail,
+        name: target.name,
+        accountType: 'staff',
+        code: target.teacher_id,
+        pin: plainPin,
+        isReset: true,
+        pwaUrl,
+      });
+
       await writeAudit(admin, ctx, 'reset_staff_pin', 'staff_user', target.teacher_id, {
         name: target.name,
         role: target.role,
+        email_sent: emailRes.sent,
       });
       return json({
         ok: true,
         teacher_id: target.teacher_id,
         name: target.name,
         phone: target.phone,
+        email: staffEmail,
         plain_pin: plainPin,
+        email_sent: emailRes.sent,
+        email_address: staffEmail || null,
+        email_reason: emailRes.reason || null,
       });
     }
 
@@ -494,6 +599,9 @@ Deno.serve(async (req: Request) => {
         return json({ ok: true, status: 'rejected' });
       }
 
+      const reqEmail = normalizeEmail(reqRow.email);
+      const pwaUrl = await getPwaUrl(admin);
+
       if (reqRow.request_type === 'student') {
         const targetClass = String(body.class_id || reqRow.class_id || 'prep');
         const seat = await nextSeat(admin);
@@ -505,6 +613,7 @@ Deno.serve(async (req: Request) => {
           seat,
           name: reqRow.name,
           phone: reqRow.phone,
+          email: reqEmail,
           class_id: targetClass,
           is_active: true,
           added_by: `تسجيل ذاتي (${ctx.name})`,
@@ -528,11 +637,33 @@ Deno.serve(async (req: Request) => {
           })
           .eq('id', reqId);
 
+        const emailRes = await sendCredentialsEmail({
+          to: reqEmail,
+          name: reqRow.name,
+          accountType: 'student',
+          code: String(seat),
+          pin: plainPin,
+          isReset: false,
+          pwaUrl,
+        });
+
         await writeAudit(admin, ctx, 'approve_student_registration', 'student', String(seat), {
           name: reqRow.name,
           class_id: targetClass,
+          email_sent: emailRes.sent,
         });
-        return json({ ok: true, status: 'approved', seat, plain_pin: plainPin, name: reqRow.name, phone: reqRow.phone });
+        return json({
+          ok: true,
+          status: 'approved',
+          seat,
+          plain_pin: plainPin,
+          name: reqRow.name,
+          phone: reqRow.phone,
+          email: reqEmail,
+          email_sent: emailRes.sent,
+          email_address: reqEmail || null,
+          email_reason: emailRes.reason || null,
+        });
       } else {
         const { count } = await admin.from('staff_users').select('*', { count: 'exact', head: true });
         const newTid = `T${String((count || 0) + 1).padStart(2, '0')}`;
@@ -545,6 +676,7 @@ Deno.serve(async (req: Request) => {
           teacher_id: newTid,
           name: reqRow.name,
           phone: reqRow.phone,
+          email: reqEmail,
           role: targetRole,
           is_active: true,
         });
@@ -578,7 +710,20 @@ Deno.serve(async (req: Request) => {
           })
           .eq('id', reqId);
 
-        await writeAudit(admin, ctx, 'approve_teacher_registration', 'staff_user', newTid, { name: reqRow.name });
+        const emailRes = await sendCredentialsEmail({
+          to: reqEmail,
+          name: reqRow.name,
+          accountType: 'staff',
+          code: newTid,
+          pin: plainPin,
+          isReset: false,
+          pwaUrl,
+        });
+
+        await writeAudit(admin, ctx, 'approve_teacher_registration', 'staff_user', newTid, {
+          name: reqRow.name,
+          email_sent: emailRes.sent,
+        });
         return json({
           ok: true,
           status: 'approved',
@@ -586,6 +731,10 @@ Deno.serve(async (req: Request) => {
           plain_pin: plainPin,
           name: reqRow.name,
           phone: reqRow.phone,
+          email: reqEmail,
+          email_sent: emailRes.sent,
+          email_address: reqEmail || null,
+          email_reason: emailRes.reason || null,
         });
       }
     }
@@ -1182,12 +1331,28 @@ Deno.serve(async (req: Request) => {
         return json({ ok: false, msg: 'لا يمكن منح صلاحية مدير النظام إلا من المدير الحالي' }, 403);
       }
       const phone = s.phone ? normalizePhone(s.phone) : '';
+      let targetEmail = '';
+      if (s.email !== undefined) {
+        targetEmail = normalizeEmail(s.email);
+        if (targetEmail && !isValidEmail(targetEmail)) {
+          return json({ ok: false, msg: 'يرجى إدخال بريد إلكتروني صحيح أو تركه فارغاً' });
+        }
+      } else {
+        const { data: existingStaff } = await admin
+          .from('staff_users')
+          .select('email')
+          .eq('teacher_id', tid)
+          .maybeSingle();
+        targetEmail = normalizeEmail(existingStaff?.email);
+      }
+
       const { data: saved, error } = await admin
         .from('staff_users')
         .upsert({
           teacher_id: tid,
           name: String(s.name || '').trim(),
           phone,
+          email: targetEmail,
           role: s.role || 'teacher',
           is_active: s.is_active !== false,
         })
@@ -1196,6 +1361,8 @@ Deno.serve(async (req: Request) => {
       if (error) throw error;
 
       let plainPin: string | undefined;
+      let emailSent = false;
+      let emailReason: string | null = null;
       if (s.pin || s.regen_pin || body.is_new) {
         plainPin = s.pin ? nd(s.pin).replace(/\D/g, '') : generatePin(6);
         const salt = randomSalt();
@@ -1207,6 +1374,18 @@ Deno.serve(async (req: Request) => {
           pin_salt: salt,
           updated_at: new Date().toISOString(),
         });
+        const pwaUrl = await getPwaUrl(admin);
+        const emailRes = await sendCredentialsEmail({
+          to: targetEmail,
+          name: saved.name,
+          accountType: 'staff',
+          code: tid,
+          pin: plainPin,
+          isReset: !body.is_new,
+          pwaUrl,
+        });
+        emailSent = emailRes.sent;
+        emailReason = emailRes.reason || null;
       }
 
       if (Array.isArray(s.assignments)) {
@@ -1227,8 +1406,16 @@ Deno.serve(async (req: Request) => {
         name: saved.name,
         role: saved.role,
         is_active: saved.is_active,
+        email_sent: emailSent,
       });
-      return json({ ok: true, staff: saved, plain_pin: plainPin });
+      return json({
+        ok: true,
+        staff: saved,
+        plain_pin: plainPin,
+        email_sent: emailSent,
+        email_address: targetEmail || null,
+        email_reason: emailReason,
+      });
     }
 
     if (action === 'save_class') {

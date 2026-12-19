@@ -25,7 +25,7 @@ import type {
   StaffUserRow,
   SubjectRow,
 } from '@/lib/types';
-import { formatArDate, ROLE_LABEL_AR } from '@/lib/utils';
+import { formatArDate, isValidOptionalEmail, normalizeEmail, ROLE_LABEL_AR } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -76,6 +76,8 @@ export function AdminSupervisorDrawer({
   // New Staff form
   const [newStaffName, setNewStaffName] = useState('');
   const [newStaffPhone, setNewStaffPhone] = useState('');
+  const [newStaffEmail, setNewStaffEmail] = useState('');
+  const [newStaffEmailErr, setNewStaffEmailErr] = useState('');
   const [newStaffRole, setNewStaffRole] = useState<StaffRole>('teacher');
   const [newStaffClass, setNewStaffClass] = useState('prep');
   const [newStaffSubj, setNewStaffSubj] = useState('*');
@@ -129,6 +131,10 @@ export function AdminSupervisorDrawer({
       plain_pin?: string;
       name?: string;
       phone?: string;
+      email?: string;
+      email_sent?: boolean;
+      email_address?: string | null;
+      email_reason?: string | null;
     }>({
       action: 'review_registration',
       request_id: reqRow.id,
@@ -145,10 +151,17 @@ export function AdminSupervisorDrawer({
         accountType: reqRow.request_type === 'teacher' ? 'staff' : 'student',
         name: res.name || reqRow.name,
         phone: res.phone || reqRow.phone,
+        email: res.email_address || res.email || reqRow.email || null,
+        emailSent: Boolean(res.email_sent),
+        emailReason: res.email_reason || null,
         code: String(res.seat || res.teacher_id || ''),
         pin: res.plain_pin,
       });
-      toast.success('تم قبول الطلب وتفعيل الحساب فوراً');
+      toast.success(
+        res.email_sent
+          ? 'تم قبول الطلب وتفعيل الحساب وإرسال البيانات بالبريد تلقائياً'
+          : 'تم قبول الطلب وتفعيل الحساب فوراً'
+      );
     } else {
       toast.info('تم رفض الطلب');
     }
@@ -184,7 +197,11 @@ export function AdminSupervisorDrawer({
       teacher_id?: string;
       name?: string;
       phone?: string;
+      email?: string;
       plain_pin?: string;
+      email_sent?: boolean;
+      email_address?: string | null;
+      email_reason?: string | null;
     }>({
       action: 'reset_staff_pin',
       teacher_id: st.teacher_id,
@@ -198,6 +215,9 @@ export function AdminSupervisorDrawer({
       accountType: 'staff',
       name: res.name || st.name,
       phone: res.phone || st.phone,
+      email: res.email_address || res.email || st.email || null,
+      emailSent: Boolean(res.email_sent),
+      emailReason: res.email_reason || null,
       code: res.teacher_id || st.teacher_id,
       pin: res.plain_pin,
     });
@@ -222,12 +242,25 @@ export function AdminSupervisorDrawer({
 
   const handleCreateStaff = async (e: React.FormEvent) => {
     e.preventDefault();
-    const res = await callStaffAction<{ staff: StaffUserRow; plain_pin?: string }>({
+    if (!isValidOptionalEmail(newStaffEmail)) {
+      setNewStaffEmailErr('يرجى إدخال بريد إلكتروني صحيح أو تركه فارغاً');
+      return;
+    }
+    setNewStaffEmailErr('');
+    const cleanEmail = normalizeEmail(newStaffEmail);
+    const res = await callStaffAction<{
+      staff: StaffUserRow;
+      plain_pin?: string;
+      email_sent?: boolean;
+      email_address?: string | null;
+      email_reason?: string | null;
+    }>({
       action: 'save_staff',
       is_new: true,
       staff: {
         name: newStaffName,
         phone: newStaffPhone,
+        email: cleanEmail,
         role: newStaffRole,
         is_active: true,
         assignments: [{ class_id: newStaffClass, subject_id: newStaffSubj, role: newStaffRole }],
@@ -243,6 +276,9 @@ export function AdminSupervisorDrawer({
         accountType: 'staff',
         name: res.staff.name,
         phone: res.staff.phone,
+        email: res.email_address || res.staff.email || cleanEmail || null,
+        emailSent: Boolean(res.email_sent),
+        emailReason: res.email_reason || null,
         code: res.staff.teacher_id,
         pin: res.plain_pin,
       });
@@ -250,6 +286,7 @@ export function AdminSupervisorDrawer({
     toast.success(`تمت إضافة ${res.staff.name} (${res.staff.teacher_id})`);
     setNewStaffName('');
     setNewStaffPhone('');
+    setNewStaffEmail('');
     void loadAdminData();
   };
 
@@ -383,7 +420,14 @@ export function AdminSupervisorDrawer({
                           <span className="font-heading text-sm font-bold">{r.name}</span>
                         </div>
                         <div className="mt-0.5 text-xs text-muted-foreground tabular-nums">
-                          <span dir="ltr">{r.phone}</span> {r.class_id ? `• الفرقة: ${r.class_id}` : ''}{' '}
+                          <span dir="ltr">{r.phone}</span>
+                          {r.email ? (
+                            <>
+                              {' '}
+                              • <span dir="ltr">{r.email}</span>
+                            </>
+                          ) : null}{' '}
+                          {r.class_id ? `• الفرقة: ${r.class_id}` : ''}{' '}
                           {r.subject_note ? `• ${r.subject_note}` : ''}
                         </div>
                       </div>
@@ -527,10 +571,37 @@ export function AdminSupervisorDrawer({
                     required
                   />
                   <Input
+                    type="tel"
+                    dir="ltr"
+                    className="text-right tabular-nums"
                     placeholder="رقم الهاتف (01xxxxxxxxx)"
                     value={newStaffPhone}
                     onChange={(e) => setNewStaffPhone(e.target.value)}
                   />
+                </div>
+                <div className="space-y-1">
+                  <label className="flex items-center justify-between text-xs font-semibold text-foreground">
+                    <span>البريد الإلكتروني</span>
+                    <span className="text-muted-foreground font-normal">(اختياري — لاستلام بيانات الدخول تلقائياً)</span>
+                  </label>
+                  <Input
+                    type="email"
+                    dir="ltr"
+                    className="text-right"
+                    placeholder="teacher@example.com"
+                    value={newStaffEmail}
+                    onChange={(e) => {
+                      setNewStaffEmail(e.target.value);
+                      if (newStaffEmailErr) setNewStaffEmailErr('');
+                    }}
+                    onBlur={() => {
+                      if (newStaffEmail.trim() && !isValidOptionalEmail(newStaffEmail)) {
+                        setNewStaffEmailErr('يرجى إدخال بريد إلكتروني صحيح أو تركه فارغاً');
+                      }
+                    }}
+                    aria-invalid={Boolean(newStaffEmailErr)}
+                  />
+                  {newStaffEmailErr && <p className="text-xs font-medium text-[var(--no)]">{newStaffEmailErr}</p>}
                 </div>
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
                   <SelectNative value={newStaffRole} onChange={(e) => setNewStaffRole(e.target.value as StaffRole)}>
@@ -580,6 +651,12 @@ export function AdminSupervisorDrawer({
                       </div>
                       <div className="mt-1 text-[11px] text-muted-foreground">
                         الإسناد: {stAssigns.map((a) => `${a.class_id}/${a.subject_id}`).join(' ، ') || 'غير مسند'}
+                        {st.email ? (
+                          <>
+                            {' '}
+                            • <span dir="ltr">{st.email}</span>
+                          </>
+                        ) : null}
                       </div>
                     </div>
                     {st.role !== 'owner' && (

@@ -37,7 +37,7 @@ import type {
   SubjectRow,
 } from '@/lib/types';
 import type { FontSizeKey, ThemeMode } from '@/lib/theme';
-import { isValidPhone, nd, normalizePhone, relDays, ROLE_LABEL_AR } from '@/lib/utils';
+import { isValidOptionalEmail, isValidPhone, nd, normalizeEmail, normalizePhone, relDays, ROLE_LABEL_AR } from '@/lib/utils';
 import { buildWaMessage, waLink } from '@/lib/whatsapp';
 import { openExternalUrl } from '@/lib/nativeLinks';
 import { useAndroidBackHandler } from '@/lib/nativeAndroid';
@@ -141,6 +141,8 @@ export function StaffApp({
   const [bulkOpen, setBulkOpen] = useState(false);
   const [newStName, setNewStName] = useState('');
   const [newStPhone, setNewStPhone] = useState('');
+  const [newStEmail, setNewStEmail] = useState('');
+  const [newStEmailErr, setNewStEmailErr] = useState('');
   const [credentialsModal, setCredentialsModal] = useState<CredentialsPayload | null>(null);
   const [credModalReopenAdd, setCredModalReopenAdd] = useState(false);
   const [bulkText, setBulkText] = useState('');
@@ -380,12 +382,25 @@ export function StaffApp({
   // Actions
   const handleAddStudent = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!isValidOptionalEmail(newStEmail)) {
+      setNewStEmailErr('يرجى إدخال بريد إلكتروني صحيح أو تركه فارغاً');
+      return;
+    }
+    setNewStEmailErr('');
     setSavingForm(true);
     try {
-      const res = await callStaffAction<{ student: StudentRow; plain_pin: string }>({
+      const cleanEmail = normalizeEmail(newStEmail);
+      const res = await callStaffAction<{
+        student: StudentRow;
+        plain_pin: string;
+        email_sent?: boolean;
+        email_address?: string | null;
+        email_reason?: string | null;
+      }>({
         action: 'add_student',
         name: newStName,
         phone: normalizePhone(newStPhone),
+        email: cleanEmail,
         class_id: activeClassId,
       });
       if (!res.ok) {
@@ -399,12 +414,20 @@ export function StaffApp({
         accountType: 'student',
         name: res.student.name,
         phone: res.student.phone,
+        email: res.email_address || res.student.email || cleanEmail || null,
+        emailSent: Boolean(res.email_sent),
+        emailReason: res.email_reason || null,
         code: String(res.student.seat),
         pin: res.plain_pin,
       });
       setNewStName('');
       setNewStPhone('');
-      toast.success(`تمت إضافة الطالب برقم جلوس ${res.student.seat}`);
+      setNewStEmail('');
+      toast.success(
+        res.email_sent
+          ? `تمت إضافة الطالب (#${res.student.seat}) وإرسال البيانات بالبريد تلقائياً`
+          : `تمت إضافة الطالب برقم جلوس ${res.student.seat}`
+      );
       void loadScope();
     } finally {
       setSavingForm(false);
@@ -1144,6 +1167,30 @@ export function StaffApp({
               <label className="text-xs font-semibold">رقم الهاتف (واتساب)</label>
               <Input type="tel" dir="ltr" className="text-right tabular-nums" value={newStPhone} onChange={(e) => setNewStPhone(e.target.value)} placeholder="010... أو +2010... أو +966..." required />
             </div>
+            <div className="space-y-1">
+              <label className="flex items-center justify-between text-xs font-semibold">
+                <span>البريد الإلكتروني</span>
+                <span className="font-normal text-muted-foreground">(اختياري — لاستلام بيانات الدخول تلقائياً)</span>
+              </label>
+              <Input
+                type="email"
+                dir="ltr"
+                className="text-right"
+                value={newStEmail}
+                onChange={(e) => {
+                  setNewStEmail(e.target.value);
+                  if (newStEmailErr) setNewStEmailErr('');
+                }}
+                onBlur={() => {
+                  if (newStEmail.trim() && !isValidOptionalEmail(newStEmail)) {
+                    setNewStEmailErr('يرجى إدخال بريد إلكتروني صحيح أو تركه فارغاً');
+                  }
+                }}
+                aria-invalid={Boolean(newStEmailErr)}
+                placeholder="student@example.com"
+              />
+              {newStEmailErr && <p className="text-xs font-medium text-[var(--no)]">{newStEmailErr}</p>}
+            </div>
             <Button type="submit" size="lg" className="w-full" disabled={savingForm}>
               {savingForm ? <Loader2 className="h-4 w-4 animate-spin" /> : <UserPlus className="h-4 w-4" />}
               <span>إضافة وتوليد رقم الجلوس والرقم السري</span>
@@ -1214,10 +1261,16 @@ export function StaffApp({
           {selectedStudent && (
             <div className="space-y-3 text-xs">
               <div className="grid grid-cols-2 gap-2 rounded-2xl bg-muted/50 p-3">
-                <div>الهاتف: <strong className="tabular-nums">{selectedStudent.phone || '—'}</strong></div>
+                <div>الهاتف: <strong dir="ltr" className="inline-block tabular-nums">{selectedStudent.phone || '—'}</strong></div>
                 <div>آخر دخول: <strong>{relDays(selectedStudent.last_login_at)}</strong></div>
                 <div>مرات الدخول: <strong>{selectedStudent.login_count}</strong></div>
                 <div>الحالة: <strong>{selectedStudent.is_active ? 'نشط' : 'موقوف'}</strong></div>
+                <div className="col-span-2">
+                  البريد الإلكتروني:{' '}
+                  <strong dir="ltr" className="inline-block">
+                    {selectedStudent.email || '—'}
+                  </strong>
+                </div>
               </div>
 
               <div className="flex flex-wrap gap-2">
@@ -1240,7 +1293,11 @@ export function StaffApp({
                         seat?: number;
                         name?: string;
                         phone?: string;
+                        email?: string;
                         plain_pin?: string;
+                        email_sent?: boolean;
+                        email_address?: string | null;
+                        email_reason?: string | null;
                       }>({
                         action: 'reset_student_pin',
                         seat: selectedStudent.seat,
@@ -1257,6 +1314,9 @@ export function StaffApp({
                         accountType: 'student',
                         name: res.name || target.name,
                         phone: res.phone || target.phone,
+                        email: res.email_address || res.email || target.email || null,
+                        emailSent: Boolean(res.email_sent),
+                        emailReason: res.email_reason || null,
                         code: String(res.seat || target.seat),
                         pin: res.plain_pin,
                       });

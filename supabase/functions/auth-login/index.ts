@@ -1,4 +1,10 @@
 import { createClient } from 'jsr:@supabase/supabase-js@2';
+import {
+  isValidEmail,
+  normalizeEmail,
+  resolveSafePwaUrl,
+  sendCredentialsEmail,
+} from '../_shared/sendEmail.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -453,6 +459,7 @@ Deno.serve(async (req: Request) => {
       const reqType = body.request_type === 'teacher' ? 'teacher' : 'student';
       const name = String(body.name || '').trim().replace(/\s+/g, ' ');
       const phone = normalizePhone(body.phone);
+      const email = normalizeEmail(body.email);
       const classId = body.class_id ? String(body.class_id).trim() : null;
       const subjectNote = String(body.subject_note || '').trim().slice(0, 200);
       const notes = String(body.notes || '').trim().slice(0, 500);
@@ -462,6 +469,9 @@ Deno.serve(async (req: Request) => {
       }
       if (!isValidPhone(body.phone)) {
         return json({ ok: false, msg: 'يرجى إدخال رقم هاتف مصري صحيح (010... / +20...) أو رقم دولي يبدأ بـ + أو 00' });
+      }
+      if (email && !isValidEmail(email)) {
+        return json({ ok: false, msg: 'يرجى إدخال بريد إلكتروني صحيح أو تركه فارغاً' });
       }
       if (reqType === 'student' && !classId) {
         return json({ ok: false, msg: 'يرجى اختيار الفرقة الدراسية' });
@@ -490,13 +500,14 @@ Deno.serve(async (req: Request) => {
         }
 
         // Check optional setting `auto_approve_students` (defaults to 'لا' — only auto-approves when explicitly 'نعم')
-        const { data: autoApproveSetting } = await admin
+        const { data: settingsRows } = await admin
           .from('app_settings')
-          .select('value')
-          .eq('key', 'auto_approve_students')
-          .maybeSingle();
+          .select('key, value')
+          .in('key', ['auto_approve_students', 'app_url']);
+        const autoApproveVal = settingsRows?.find((r) => r.key === 'auto_approve_students')?.value || '';
+        const pwaUrl = resolveSafePwaUrl(settingsRows?.find((r) => r.key === 'app_url')?.value);
 
-        if ((autoApproveSetting?.value || '').trim() === 'نعم') {
+        if (autoApproveVal.trim() === 'نعم') {
           const seat = await nextSeat(admin);
           const plainPin = generatePin(4);
           const salt = randomSalt();
@@ -506,6 +517,7 @@ Deno.serve(async (req: Request) => {
             seat,
             name,
             phone,
+            email,
             class_id: classId,
             is_active: true,
             added_by: 'تسجيل ذاتي تلقائي',
@@ -525,6 +537,7 @@ Deno.serve(async (req: Request) => {
             request_type: 'student',
             name,
             phone,
+            email,
             class_id: classId,
             subject_note: subjectNote,
             notes,
@@ -544,6 +557,16 @@ Deno.serve(async (req: Request) => {
             target_tab: 'admin-requests',
           });
 
+          const emailRes = await sendCredentialsEmail({
+            to: email,
+            name,
+            accountType: 'student',
+            code: String(seat),
+            pin: plainPin,
+            isReset: false,
+            pwaUrl,
+          });
+
           return json({
             ok: true,
             auto_approved: true,
@@ -551,6 +574,10 @@ Deno.serve(async (req: Request) => {
             plain_pin: plainPin,
             name,
             phone,
+            email,
+            email_sent: emailRes.sent,
+            email_address: email || null,
+            email_reason: emailRes.reason || null,
             class_id: classId,
             msg: 'تم إنشاء حسابك وتفعيله فوراً! احتفظ برقم الجلوس والرقم السري الآن.',
           });
@@ -563,6 +590,7 @@ Deno.serve(async (req: Request) => {
           request_type: reqType,
           name,
           phone,
+          email,
           class_id: reqType === 'student' ? classId : null,
           subject_note: subjectNote,
           notes,
@@ -590,7 +618,8 @@ Deno.serve(async (req: Request) => {
         id: inserted.id,
         name,
         phone,
-        msg: 'تم استلام طلبك بنجاح، ستقوم إدارة الأكاديمية بمراجعته وإرسال بيانات الدخول على واتساب',
+        email,
+        msg: 'تم استلام طلبك بنجاح، ستقوم إدارة الأكاديمية بمراجعته وإرسال بيانات الدخول إليك',
       });
     }
 
