@@ -3,12 +3,14 @@ import {
   Award,
   Bell,
   BellRing,
+  BookOpen,
   Copy,
   ExternalLink,
   Eye,
   FileText,
   GitFork,
   HeartHandshake,
+  Library,
   LogOut,
   Moon,
   Settings,
@@ -41,8 +43,10 @@ export interface ToolsSheetDialogProps {
   dailyReminderOn?: boolean;
   onToggleDailyReminder?: () => void;
   onOpenMindMaps?: () => void;
+  onOpenHeritageLibrary?: () => void;
   onOpenRecords?: () => void;
   onOpenCoordinator?: () => void;
+  onOpenContent?: () => void;
   onOpenPreviewStudent?: () => void;
   onOpenRemindBrothers?: () => void;
   onOpenSettings?: () => void;
@@ -64,8 +68,10 @@ export function ToolsSheetDialog({
   dailyReminderOn = false,
   onToggleDailyReminder,
   onOpenMindMaps,
+  onOpenHeritageLibrary,
   onOpenRecords,
   onOpenCoordinator,
+  onOpenContent,
   onOpenPreviewStudent,
   onOpenRemindBrothers,
   onOpenSettings,
@@ -190,6 +196,19 @@ export function ToolsSheetDialog({
 
           {/* Role Shortcuts (Compact Rows) */}
           <div className="divide-y divide-border/80 rounded-2xl border border-border bg-card px-3">
+            {roleKind === 'student' && onOpenHeritageLibrary && (
+              <button
+                type="button"
+                onClick={() => closeAnd(onOpenHeritageLibrary)}
+                className="flex min-h-[48px] w-full items-center justify-between gap-2 text-right text-sm font-semibold text-foreground cursor-pointer"
+              >
+                <span className="inline-flex items-center gap-2.5">
+                  <Library className="h-4.5 w-4.5 text-[var(--g)]" />
+                  <span>المكتبة التراثية</span>
+                </span>
+              </button>
+            )}
+
             {roleKind === 'student' && onOpenMindMaps && (
               <button
                 type="button"
@@ -245,6 +264,19 @@ export function ToolsSheetDialog({
                   <span>تذكير المراجعة اليومي</span>
                 </span>
                 <span className="text-xs font-bold text-[var(--g)]">{dailyReminderOn ? 'مفعّل' : 'متوقف'}</span>
+              </button>
+            )}
+
+            {roleKind === 'staff' && onOpenContent && (
+              <button
+                type="button"
+                onClick={() => closeAnd(onOpenContent)}
+                className="flex min-h-[48px] w-full items-center justify-between gap-2 text-right text-sm font-semibold text-foreground cursor-pointer"
+              >
+                <span className="inline-flex items-center gap-2.5">
+                  <BookOpen className="h-4.5 w-4.5 text-[var(--g)]" />
+                  <span>الدروس والبنك</span>
+                </span>
               </button>
             )}
 

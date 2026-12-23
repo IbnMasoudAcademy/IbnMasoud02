@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useState } from 'react';
 import {
   ArrowLeftRight,
   BarChart3,
+  BookMarked,
   Check,
   Copy,
   History,
@@ -34,9 +35,13 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Input, SelectNative } from '@/components/ui/input';
 import { CredentialsModal, type CredentialsPayload } from '@/components/shared/CredentialsModal';
+import { LazyErrorBoundary } from '@/components/shared/LazyErrorBoundary';
 
 const AdminAnalyticsChart = lazy(() =>
   import('@/components/shared/AdminAnalyticsChart').then((m) => ({ default: m.AdminAnalyticsChart }))
+);
+const HeritageLibraryAdminPanel = lazy(() =>
+  import('./HeritageLibraryAdminPanel').then((m) => ({ default: m.HeritageLibraryAdminPanel }))
 );
 
 interface Props {
@@ -57,7 +62,7 @@ export function AdminSupervisorDrawer({
   const isOwner = profile.role === 'owner';
   const isAdmin = profile.role === 'owner' || profile.role === 'general_supervisor';
 
-  const [section, setSection] = useState<'requests' | 'analytics' | 'banners' | 'staff' | 'academic' | 'audit'>('requests');
+  const [section, setSection] = useState<'requests' | 'analytics' | 'banners' | 'staff' | 'academic' | 'library' | 'audit'>('requests');
   const [requests, setRequests] = useState<RegistrationRequestRow[]>([]);
   const [banners, setBanners] = useState<GlobalBannerRow[]>([]);
   const [staffList, setStaffList] = useState<StaffUserRow[]>([]);
@@ -364,6 +369,10 @@ export function AdminSupervisorDrawer({
             <Button size="sm" variant={section === 'academic' ? 'default' : 'outline'} onClick={() => setSection('academic')}>
               <ArrowLeftRight className="h-3.5 w-3.5" />
               <span>المواد والترحيل</span>
+            </Button>
+            <Button size="sm" variant={section === 'library' ? 'default' : 'outline'} onClick={() => setSection('library')}>
+              <BookMarked className="h-3.5 w-3.5" />
+              <span>المكتبة التراثية</span>
             </Button>
             <Button size="sm" variant={section === 'audit' ? 'default' : 'outline'} onClick={() => setSection('audit')}>
               <History className="h-3.5 w-3.5" />
@@ -942,6 +951,19 @@ export function AdminSupervisorDrawer({
             </Card>
           )}
         </div>
+      )}
+
+      {/* ==================== 5b) HERITAGE LIBRARY CURATION (Owner + General Supervisor) ==================== */}
+      {section === 'library' && isAdmin && (
+        <LazyErrorBoundary sectionLabel="المكتبة التراثية للدفعات" resetKey="admin-heritage-lib">
+          <Suspense fallback={<div className="h-64 animate-pulse rounded-2xl bg-muted" />}>
+            <HeritageLibraryAdminPanel
+              classes={classes}
+              subjects={subjects}
+              onRefreshAll={onRefreshAll}
+            />
+          </Suspense>
+        </LazyErrorBoundary>
       )}
 
       {/* ==================== 6) AUDIT LOG VIEWER (Owner + General Supervisor) ==================== */}

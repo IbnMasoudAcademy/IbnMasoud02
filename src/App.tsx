@@ -49,6 +49,7 @@ import {
 } from '@/lib/theme';
 import { LoginView } from '@/views/LoginView';
 import { SettingsDialog } from '@/components/shared/SettingsDialog';
+import { LazyErrorBoundary } from '@/components/shared/LazyErrorBoundary';
 import { PageSkeleton } from '@/components/ui/skeleton';
 
 const StudentApp = lazy(() =>
@@ -518,40 +519,44 @@ export function App() {
           }}
         />
       ) : profile.role === 'student' ? (
-        <Suspense fallback={<AppFallback />}>
-          <StudentApp
-            profile={profile}
-            theme={theme}
-            onToggleTheme={toggleTheme}
-            fontSize={fontSize}
-            onCycleFontSize={cycleFontSize}
-            showTashkeel={showTashkeel}
-            dailyGoal={dailyGoal}
-            onOpenSettings={() => setSettingsOpen(true)}
-            onLogout={() => void handleLogout()}
-            onTimedExamActiveChange={setIsTimedExamActive}
-            onPracticeActiveChange={setIsPracticeActive}
-            onHomeScreenChange={setIsOnHomeScreen}
-          />
-        </Suspense>
+        <LazyErrorBoundary sectionLabel="واجهة الطالب" resetKey={`student-${profile.seat}`}>
+          <Suspense fallback={<AppFallback />}>
+            <StudentApp
+              profile={profile}
+              theme={theme}
+              onToggleTheme={toggleTheme}
+              fontSize={fontSize}
+              onCycleFontSize={cycleFontSize}
+              showTashkeel={showTashkeel}
+              dailyGoal={dailyGoal}
+              onOpenSettings={() => setSettingsOpen(true)}
+              onLogout={() => void handleLogout()}
+              onTimedExamActiveChange={setIsTimedExamActive}
+              onPracticeActiveChange={setIsPracticeActive}
+              onHomeScreenChange={setIsOnHomeScreen}
+            />
+          </Suspense>
+        </LazyErrorBoundary>
       ) : (
-        <Suspense fallback={<AppFallback />}>
-          <StaffApp
-            profile={profile}
-            assignments={assignments}
-            theme={theme}
-            onToggleTheme={toggleTheme}
-            fontSize={fontSize}
-            onCycleFontSize={cycleFontSize}
-            showTashkeel={showTashkeel}
-            dailyGoal={dailyGoal}
-            onOpenSettings={() => setSettingsOpen(true)}
-            onLogout={() => void handleLogout()}
-            onTimedExamActiveChange={setIsTimedExamActive}
-            onPracticeActiveChange={setIsPracticeActive}
-            onHomeScreenChange={setIsOnHomeScreen}
-          />
-        </Suspense>
+        <LazyErrorBoundary sectionLabel="لوحة المعلم والإدارة" resetKey={`staff-${profile.teacher_id}`}>
+          <Suspense fallback={<AppFallback />}>
+            <StaffApp
+              profile={profile}
+              assignments={assignments}
+              theme={theme}
+              onToggleTheme={toggleTheme}
+              fontSize={fontSize}
+              onCycleFontSize={cycleFontSize}
+              showTashkeel={showTashkeel}
+              dailyGoal={dailyGoal}
+              onOpenSettings={() => setSettingsOpen(true)}
+              onLogout={() => void handleLogout()}
+              onTimedExamActiveChange={setIsTimedExamActive}
+              onPracticeActiveChange={setIsPracticeActive}
+              onHomeScreenChange={setIsOnHomeScreen}
+            />
+          </Suspense>
+        </LazyErrorBoundary>
       )}
 
       {/* Compact Global Settings Dialog */}

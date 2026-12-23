@@ -11,10 +11,12 @@ import {
   Loader2,
   MessageSquare,
   Plus,
+  RefreshCw,
   Send,
   ShieldCheck,
   UserPlus,
   Users,
+  WifiOff,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { callStaffAction, supabase } from '@/lib/supabase';
@@ -55,6 +57,7 @@ import { ToolsSheetDialog } from '@/components/shared/ToolsSheetDialog';
 import { GlobalBannerBar } from '@/components/shared/GlobalBannerBar';
 import { NotificationsSheet } from '@/components/shared/NotificationsSheet';
 import { CredentialsModal, type CredentialsPayload } from '@/components/shared/CredentialsModal';
+import { LazyErrorBoundary } from '@/components/shared/LazyErrorBoundary';
 
 const StudentApp = lazy(() =>
   import('./StudentApp').then((m) => ({ default: m.StudentApp }))
@@ -115,6 +118,7 @@ export function StaffApp({
   const [previewStudentMode, setPreviewStudentMode] = useState(false);
   const [toolsOpen, setToolsOpen] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [scopeError, setScopeError] = useState<string | null>(null);
 
   // Scoped data
   const [classes, setClasses] = useState<ClassRow[]>([]);
@@ -208,9 +212,31 @@ export function StaffApp({
     [allStudents, activeClassId]
   );
 
-  // 1) Load accessible classes, subjects, students, banners, notifications
-  const loadScope = useCallback(async () => {
-    setLoading(true);
+  // 1) Load accessible classes, subjects, students, banners, notifications (with offline local fallback!)
+  const loadScope = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
+    setScopeError(null);
+
+    const cacheKey = `ims_v4_staff_scope_${profile.teacher_id || 'staff'}`;
+    let cachedClasses: ClassRow[] = [];
+    let cachedSubjects: SubjectRow[] = [];
+    let cachedStudents: StudentRow[] = [];
+    try {
+      const raw = localStorage.getItem(cacheKey);
+      if (raw) {
+        const parsed = JSON.parse(raw) as {
+          classes?: ClassRow[];
+          subjects?: SubjectRow[];
+          students?: StudentRow[];
+        };
+        if (Array.isArray(parsed.classes)) cachedClasses = parsed.classes;
+        if (Array.isArray(parsed.subjects)) cachedSubjects = parsed.subjects;
+        if (Array.isArray(parsed.students)) cachedStudents = parsed.students;
+      }
+    } catch {
+      // ignore corrupted local cache
+    }
+
     try {
       const [clsRes, subRes, stRes, banRes, notifRes] = await Promise.all([
         supabase.from('classes').select('*').order('sort_order'),
@@ -220,13 +246,33 @@ export function StaffApp({
         supabase.from('notifications').select('*').order('created_at', { ascending: false }).limit(40),
       ]);
 
-      const clsList = (clsRes.data || []) as ClassRow[];
-      const subList = (subRes.data || []) as SubjectRow[];
+      const hadError = Boolean(clsRes.error || subRes.error);
+      const liveClasses = (clsRes.data || []) as ClassRow[];
+      const liveSubjects = (subRes.data || []) as SubjectRow[];
+      const liveStudents = (stRes.data || []) as StudentRow[];
+
+      const clsList = liveClasses.length > 0 ? liveClasses : cachedClasses;
+      const subList = liveSubjects.length > 0 ? liveSubjects : cachedSubjects;
+      const stList = liveStudents.length > 0 || !hadError ? liveStudents : cachedStudents;
+
       setClasses(clsList);
       setSubjects(subList);
-      setAllStudents((stRes.data || []) as StudentRow[]);
+      setAllStudents(stList);
       setBanners((banRes.data || []) as GlobalBannerRow[]);
       setNotifications((notifRes.data || []) as NotificationRow[]);
+
+      if (liveSubjects.length > 0) {
+        try {
+          localStorage.setItem(
+            cacheKey,
+            JSON.stringify({ classes: clsList, subjects: liveSubjects, students: liveStudents })
+          );
+        } catch {
+          // ignore storage quota errors
+        }
+      } else if (hadError || (typeof navigator !== 'undefined' && !navigator.onLine)) {
+        setScopeError('غير متصل أو تعذّر تحميل بيانات الفرق والمواد من الخادم');
+      }
 
       // Choose initial valid class & subject
       const firstSub = subList[0];
@@ -238,10 +284,15 @@ export function StaffApp({
           subList.some((s) => s.subject_id === prev) ? prev : firstSub.subject_id
         );
       }
+    } catch {
+      if (cachedClasses.length > 0) setClasses(cachedClasses);
+      if (cachedSubjects.length > 0) setSubjects(cachedSubjects);
+      if (cachedStudents.length > 0) setAllStudents(cachedStudents);
+      setScopeError('غير متصل بالإنترنت — تعذّر تحديث بيانات الفرق والمواد');
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
-  }, []);
+  }, [profile.teacher_id]);
 
   useEffect(() => {
     void loadScope();
@@ -326,7 +377,7 @@ export function StaffApp({
   useAppResume(
     useCallback(() => {
       setRtReconnectKey((k) => k + 1);
-      void loadScope();
+      void loadScope(true);
       void loadSubjectData();
     }, [loadScope, loadSubjectData]),
     !previewStudentMode
@@ -496,28 +547,69 @@ export function StaffApp({
   // Isolated "Preview as Student" mode (lazy-loaded)
   if (previewStudentMode) {
     return (
-      <Suspense fallback={<div className="mx-auto max-w-md px-4 pt-12"><PageSkeleton /></div>}>
-        <StudentApp
-          profile={{ role: 'student', seat: 0, name: `تجربة: ${profile.name}`, class_id: activeClassId }}
-          isPreview
-          previewClassId={activeClassId}
-          previewSubjectId={activeSubject?.subject_id}
-          onExitPreview={() => setPreviewStudentMode(false)}
-          theme={theme}
-          onToggleTheme={onToggleTheme}
-          fontSize={fontSize}
-          onCycleFontSize={onCycleFontSize}
-          showTashkeel={showTashkeel}
-          dailyGoal={dailyGoal}
-          onOpenSettings={onOpenSettings}
-          onLogout={onLogout}
-          onTimedExamActiveChange={onTimedExamActiveChange}
-          onPracticeActiveChange={onPracticeActiveChange}
-          onHomeScreenChange={onHomeScreenChange}
-        />
-      </Suspense>
+      <LazyErrorBoundary sectionLabel="معاينة كطالب" resetKey="preview-student" onRetry={() => setPreviewStudentMode(false)}>
+        <Suspense fallback={<div className="mx-auto max-w-md px-4 pt-12"><PageSkeleton /></div>}>
+          <StudentApp
+            profile={{ role: 'student', seat: 0, name: `تجربة: ${profile.name}`, class_id: activeClassId }}
+            isPreview
+            previewClassId={activeClassId}
+            previewSubjectId={activeSubject?.subject_id}
+            onExitPreview={() => setPreviewStudentMode(false)}
+            theme={theme}
+            onToggleTheme={onToggleTheme}
+            fontSize={fontSize}
+            onCycleFontSize={onCycleFontSize}
+            showTashkeel={showTashkeel}
+            dailyGoal={dailyGoal}
+            onOpenSettings={onOpenSettings}
+            onLogout={onLogout}
+            onTimedExamActiveChange={onTimedExamActiveChange}
+            onPracticeActiveChange={onPracticeActiveChange}
+            onHomeScreenChange={onHomeScreenChange}
+          />
+        </Suspense>
+      </LazyErrorBoundary>
     );
   }
+
+  const renderMissingSubjectCard = (sectionLabel: string) => {
+    const isOfflineNow = typeof navigator !== 'undefined' && !navigator.onLine;
+    return (
+      <Card className="border-border bg-card">
+        <CardContent className="flex flex-col items-center justify-center gap-3 py-10 px-4 text-center">
+          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--partbg)] text-[var(--part)]">
+            {isOfflineNow || scopeError ? <WifiOff className="h-6 w-6" /> : <BookOpen className="h-6 w-6" />}
+          </div>
+          <div className="space-y-1 max-w-sm">
+            <h3 className="font-heading text-sm font-bold text-foreground">
+              {isOfflineNow || scopeError
+                ? `غير متصل — تعذّر فتح ${sectionLabel}`
+                : `اختر المادة أولاً لفتح ${sectionLabel}`}
+            </h3>
+            <p className="text-xs text-muted-foreground leading-relaxed">
+              {scopeError
+                ? scopeError
+                : subjects.length > 0
+                ? 'اختر الفرقة والمادة النشطة من القائمة بالأسفل لعرض هذا القسم.'
+                : 'لم تُحمَّل مواد مسندة لهذا الحساب حالياً. تحقق من الاتصال بالإنترنت ثم أعد المحاولة.'}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center justify-center gap-2">
+            {subjects.length > 0 && (
+              <Button type="button" size="sm" onClick={() => setSwitcherOpen(true)}>
+                <BookOpen className="h-4 w-4" />
+                <span>اختيار المادة</span>
+              </Button>
+            )}
+            <Button type="button" size="sm" variant="outline" onClick={() => void loadScope()}>
+              <RefreshCw className="h-4 w-4" />
+              <span>إعادة المحاولة</span>
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+    );
+  };
 
   const activeStudentsList = classStudents.filter((s) => s.is_active);
   const latestExam = exams[0] || null;
@@ -599,6 +691,7 @@ export function StaffApp({
         activeSubject={activeSubject}
         activeClassId={activeClassId}
         activeClassName={activeClassName}
+        onOpenContent={() => setTab('content')}
         onOpenPreviewStudent={() => setPreviewStudentMode(true)}
         onOpenRemindBrothers={() => setTab('remind')}
         onOpenSettings={onOpenSettings}
@@ -1005,50 +1098,77 @@ export function StaffApp({
             )}
 
             {/* ==================== TAB 3: ATTENDANCE & MANUAL GRADES ==================== */}
-            {tab === 'attendance' && activeSubject && (
-              <Suspense fallback={<PageSkeleton />}>
-                <AttendanceAndGradesPanel
-                  classId={activeClassId}
-                  subject={activeSubject}
-                  students={classStudents}
-                  sessions={sessions}
-                  records={attRecords}
-                  manualGrades={manualGrades}
-                  onRefresh={() => void loadSubjectData()}
-                />
-              </Suspense>
-            )}
+            {tab === 'attendance' &&
+              (activeSubject ? (
+                <LazyErrorBoundary
+                  sectionLabel="الحضور والدرجات"
+                  resetKey={`att-${activeClassId}-${activeSubject.subject_id}`}
+                  onRetry={() => void loadSubjectData()}
+                >
+                  <Suspense fallback={<PageSkeleton />}>
+                    <AttendanceAndGradesPanel
+                      classId={activeClassId}
+                      subject={activeSubject}
+                      students={classStudents}
+                      sessions={sessions}
+                      records={attRecords}
+                      manualGrades={manualGrades}
+                      onRefresh={() => void loadSubjectData()}
+                    />
+                  </Suspense>
+                </LazyErrorBoundary>
+              ) : (
+                renderMissingSubjectCard('الحضور والدرجات')
+              ))}
 
             {/* ==================== TAB 4: LESSONS, BANK (PRIMARY+RESERVE), EXAMS, MAPS ==================== */}
-            {tab === 'content' && activeSubject && (
-              <Suspense fallback={<PageSkeleton />}>
-                <BankAndExamsPanel
-                  classId={activeClassId}
-                  subject={activeSubject}
-                  lessons={lessons}
-                  questionCounts={questionCounts}
-                  mindMaps={mindMaps}
-                  exams={exams}
-                  attempts={attempts}
-                  onRefresh={() => void loadSubjectData()}
-                />
-              </Suspense>
-            )}
+            {tab === 'content' &&
+              (activeSubject ? (
+                <LazyErrorBoundary
+                  sectionLabel="الدروس والبنك"
+                  resetKey={`content-${activeClassId}-${activeSubject.subject_id}`}
+                  onRetry={() => void loadSubjectData()}
+                >
+                  <Suspense fallback={<PageSkeleton />}>
+                    <BankAndExamsPanel
+                      classId={activeClassId}
+                      subject={activeSubject}
+                      lessons={lessons}
+                      questionCounts={questionCounts}
+                      mindMaps={mindMaps}
+                      exams={exams}
+                      attempts={attempts}
+                      onRefresh={() => void loadSubjectData()}
+                    />
+                  </Suspense>
+                </LazyErrorBoundary>
+              ) : (
+                renderMissingSubjectCard('الدروس والبنك')
+              ))}
 
             {/* ==================== TAB 5: CONTROLLED CHAT & GROUPS (الرسائل والمجموعات) ==================== */}
-            {tab === 'messages' && activeSubject && (
-              <Suspense fallback={<PageSkeleton />}>
-                <ControlledChatPanel
-                  mode="staff"
-                  profile={profile}
-                  classId={activeClassId}
-                  classNameAr={activeClassName}
-                  subjects={classSubjects}
-                  initialSubjectId={activeSubject.subject_id}
-                  students={activeStudentsList}
-                />
-              </Suspense>
-            )}
+            {tab === 'messages' &&
+              (activeSubject ? (
+                <LazyErrorBoundary
+                  sectionLabel="الرسائل والمجموعات"
+                  resetKey={`msg-${activeClassId}-${activeSubject.subject_id}`}
+                  onRetry={() => void loadSubjectData()}
+                >
+                  <Suspense fallback={<PageSkeleton />}>
+                    <ControlledChatPanel
+                      mode="staff"
+                      profile={profile}
+                      classId={activeClassId}
+                      classNameAr={activeClassName}
+                      subjects={classSubjects}
+                      initialSubjectId={activeSubject.subject_id}
+                      students={activeStudentsList}
+                    />
+                  </Suspense>
+                </LazyErrorBoundary>
+              ) : (
+                renderMissingSubjectCard('الرسائل والمجموعات')
+              ))}
 
             {/* ==================== TAB 6: SUPERVISOR / ADMIN DRAWER ==================== */}
             {tab === 'admin' && isSupervisorOrAdmin && (
@@ -1063,18 +1183,20 @@ export function StaffApp({
                     <span>ذكّر إخوانك</span>
                   </Button>
                 </div>
-                <Suspense fallback={<PageSkeleton />}>
-                  <AdminSupervisorDrawer
-                    profile={profile}
-                    classes={classes}
-                    subjects={subjects}
-                    analyticsData={analyticsData}
-                    onRefreshAll={() => {
-                      void loadScope();
-                      void loadSubjectData();
-                    }}
-                  />
-                </Suspense>
+                <LazyErrorBoundary sectionLabel="لوحة الإدارة" resetKey="admin-drawer">
+                  <Suspense fallback={<PageSkeleton />}>
+                    <AdminSupervisorDrawer
+                      profile={profile}
+                      classes={classes}
+                      subjects={subjects}
+                      analyticsData={analyticsData}
+                      onRefreshAll={() => {
+                        void loadScope(true);
+                        void loadSubjectData();
+                      }}
+                    />
+                  </Suspense>
+                </LazyErrorBoundary>
               </div>
             )}
 
@@ -1084,20 +1206,22 @@ export function StaffApp({
                 <Button size="sm" variant="outline" onClick={() => setTab('home')}>
                   العودة للرئيسية
                 </Button>
-                <Suspense fallback={<PageSkeleton />}>
-                  <RemindBrothersPanel
-                    classId={activeClassId}
-                    classNameAr={activeClassName}
-                    roster={activeStudentsList.map((s) => ({
-                      seat: s.seat,
-                      name: s.name,
-                      phone: s.phone,
-                      class_id: s.class_id,
-                    }))}
-                    subjects={classSubjects}
-                    actorSeat={null}
-                  />
-                </Suspense>
+                <LazyErrorBoundary sectionLabel="تذكير الإخوة" resetKey={`remind-${activeClassId}`}>
+                  <Suspense fallback={<PageSkeleton />}>
+                    <RemindBrothersPanel
+                      classId={activeClassId}
+                      classNameAr={activeClassName}
+                      roster={activeStudentsList.map((s) => ({
+                        seat: s.seat,
+                        name: s.name,
+                        phone: s.phone,
+                        class_id: s.class_id,
+                      }))}
+                      subjects={classSubjects}
+                      actorSeat={null}
+                    />
+                  </Suspense>
+                </LazyErrorBoundary>
               </div>
             )}
           </BlurFade>

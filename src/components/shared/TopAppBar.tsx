@@ -54,23 +54,23 @@ export function TopAppBar({
         </div>
       )}
 
-      {/* Mobile (<sm): STRICTLY 3 controls — (1) Subject Switcher right, (2) Notifications 🔔, (3) «أدوات» left */}
-      <div className="mx-auto flex min-h-[58px] max-w-5xl items-center justify-between gap-2 px-2.5 sm:px-4">
-        {/* Control 1 (Right): Brand + Subject/Class Switcher */}
-        <div className="flex flex-1 items-center gap-2 min-w-0">
+      {/* Top Bar: Subject Switcher right; Quick Dark/Light toggle, Notifications 🔔, and «أدوات» left */}
+      <div className="mx-auto flex min-h-[58px] max-w-5xl items-center justify-between gap-1.5 sm:gap-2 px-2 sm:px-4">
+        {/* Right: Brand + Subject/Class Switcher */}
+        <div className="flex flex-1 items-center gap-1.5 sm:gap-2 min-w-0">
           <img
             src="./icons/icon-192.png"
             alt="أكاديمية ابن مسعود"
             width={34}
             height={34}
-            className="h-8.5 w-8.5 shrink-0 rounded-xl border border-border bg-white p-0.5 object-contain"
+            className="h-8 w-8 sm:h-8.5 sm:w-8.5 shrink-0 rounded-xl border border-border bg-white p-0.5 object-contain"
           />
           <div className="min-w-0 flex-1">
             {onOpenSwitcher && switcherLabel ? (
               <button
                 type="button"
                 onClick={onOpenSwitcher}
-                className="flex min-h-[44px] max-w-full sm:max-w-[280px] items-center gap-1.5 rounded-xl border border-border bg-muted/70 px-2.5 sm:px-3 py-1.5 text-xs sm:text-sm font-bold text-foreground hover:bg-muted transition-colors cursor-pointer"
+                className="flex min-h-[42px] sm:min-h-[44px] max-w-full sm:max-w-[280px] items-center gap-1 sm:gap-1.5 rounded-xl border border-border bg-muted/70 px-2 sm:px-3 py-1.5 text-xs sm:text-sm font-bold text-foreground hover:bg-muted transition-colors cursor-pointer"
                 title="تبديل المادة"
               >
                 <span className="truncate">{switcherLabel}</span>
@@ -85,7 +85,7 @@ export function TopAppBar({
         </div>
 
         {/* Left Controls */}
-        <div className="flex items-center gap-1.5 shrink-0">
+        <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
           {syncState === 'pending' && pendingCount > 0 && (
             <span
               className="inline-flex items-center gap-1 rounded-full bg-[var(--partbg)] px-2 py-1 text-[11px] font-bold text-[var(--part)]"
@@ -96,11 +96,11 @@ export function TopAppBar({
             </span>
           )}
 
-          {/* Quick Sun/Moon Toggle on Desktop (sm:+), also available inside Tools & LoginView */}
+          {/* Quick Sun/Moon Toggle visible on BOTH Mobile and Desktop */}
           <button
             type="button"
             onClick={onToggleTheme}
-            className="hidden sm:inline-flex h-11 w-11 items-center justify-center rounded-xl text-foreground hover:bg-muted transition-colors cursor-pointer"
+            className="inline-flex h-10 w-10 sm:h-11 sm:w-11 items-center justify-center rounded-xl text-foreground hover:bg-muted transition-colors cursor-pointer"
             aria-label={theme === 'dark' ? 'الوضع النهاري' : 'الوضع الليلي'}
             title={theme === 'dark' ? 'الوضع النهاري' : 'الوضع الليلي'}
           >
@@ -111,11 +111,11 @@ export function TopAppBar({
             )}
           </button>
 
-          {/* Control 2: Notifications Bell */}
+          {/* Notifications Bell */}
           <button
             type="button"
             onClick={onOpenNotifications}
-            className="relative inline-flex h-11 w-11 items-center justify-center rounded-xl text-foreground hover:bg-muted transition-colors cursor-pointer"
+            className="relative inline-flex h-10 w-10 sm:h-11 sm:w-11 items-center justify-center rounded-xl text-foreground hover:bg-muted transition-colors cursor-pointer"
             aria-label="الإشعارات"
             title="الإشعارات"
           >
@@ -123,19 +123,19 @@ export function TopAppBar({
             {unreadCount > 0 && (
               <span
                 dir="ltr"
-                className="absolute top-1.5 right-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-[var(--no)] px-1 text-[11px] font-bold text-white tabular-nums"
+                className="absolute top-1 right-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-[var(--no)] px-1 text-[11px] font-bold text-white tabular-nums"
               >
                 {unreadCount > 9 ? '9+' : unreadCount}
               </span>
             )}
           </button>
 
-          {/* Control 3: Compact «أدوات» button (houses Settings, Logout, Resources & Quick Tools) */}
+          {/* Compact «أدوات» button (houses Settings, Logout, Resources & Quick Tools) */}
           {onOpenTools && (
             <button
               type="button"
               onClick={onOpenTools}
-              className="inline-flex h-11 items-center gap-1.5 rounded-xl border border-border/80 bg-muted/50 px-3 text-xs font-bold text-foreground hover:border-[var(--g)] hover:bg-muted transition-colors cursor-pointer"
+              className="inline-flex h-10 sm:h-11 items-center gap-1 sm:gap-1.5 rounded-xl border border-border/80 bg-muted/50 px-2.5 sm:px-3 text-xs font-bold text-foreground hover:border-[var(--g)] hover:bg-muted transition-colors cursor-pointer"
               aria-label="أدوات"
               title="أدوات"
             >

@@ -96,3 +96,32 @@ export function getLessonMasteryLevel(pct: number): {
   if (pct < 85) return { label: 'متقن', variant: 'default' };
   return { label: 'متقن بامتياز', variant: 'success' };
 }
+
+export type LessonStepKey = 'book' | 'map' | 'practice';
+
+export function getLessonCompletedSteps(seat: number, subjectId: string, lessonNo: number): Set<LessonStepKey> {
+  try {
+    const raw = localStorage.getItem(`ims_v432_steps_${seat}_${subjectId}_${lessonNo}`);
+    if (!raw) return new Set();
+    const arr = JSON.parse(raw);
+    return Array.isArray(arr) ? new Set(arr as LessonStepKey[]) : new Set();
+  } catch {
+    return new Set();
+  }
+}
+
+export function markLessonStepDone(
+  seat: number,
+  subjectId: string,
+  lessonNo: number,
+  step: LessonStepKey
+): Set<LessonStepKey> {
+  const set = getLessonCompletedSteps(seat, subjectId, lessonNo);
+  set.add(step);
+  try {
+    localStorage.setItem(`ims_v432_steps_${seat}_${subjectId}_${lessonNo}`, JSON.stringify([...set]));
+  } catch {
+    // ignore
+  }
+  return set;
+}

@@ -71,21 +71,6 @@ export async function setCachedSubjectBundle(bundle: SubjectBundleCache): Promis
   await idbPut('kv', bundle, `subject:${bundle.subjectId}`);
 }
 
-export interface InteractivePackCache {
-  subjectId: string;
-  version: number;
-  cachedAt: number;
-  pack: unknown;
-}
-
-export async function getCachedInteractivePack(subjectId: string): Promise<InteractivePackCache | null> {
-  return idbGet<InteractivePackCache>('kv', `interactive_pack:${subjectId}`);
-}
-
-export async function setCachedInteractivePack(entry: InteractivePackCache): Promise<void> {
-  await idbPut('kv', entry, `interactive_pack:${entry.subjectId}`);
-}
-
 export async function getCachedDiagram(key: string): Promise<DiagramRow | null> {
   return idbGet<DiagramRow>('diagrams', key);
 }

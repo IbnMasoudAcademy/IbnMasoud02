@@ -17,6 +17,7 @@ import {
   Flame,
   GitFork,
   Home,
+  Library,
   Lock,
   MessageSquare,
   NotebookPen,
@@ -45,17 +46,12 @@ import {
 } from '@/lib/offlineSession';
 import { useAppResume } from '@/lib/useAppResume';
 import {
-  fetchInteractivePack,
-  filterInteractiveUnitsByUnlockedLessons,
-  getLessonCompletedSteps,
-  markLessonStepDone,
-  type InteractiveLessonPack,
-  type LessonStepKey,
-} from '@/lib/interactiveLessons';
-import {
   computeStreakWithGrace,
   DEFAULT_DAILY_GOAL,
+  getLessonCompletedSteps,
   getLessonMasteryLevel,
+  markLessonStepDone,
+  type LessonStepKey,
 } from '@/lib/studyGoals';
 import type {
   AttendanceRecordRow,
@@ -114,6 +110,7 @@ import { GlobalBannerBar } from '@/components/shared/GlobalBannerBar';
 import { NotificationsSheet } from '@/components/shared/NotificationsSheet';
 import { DiagramImage } from '@/components/shared/DiagramImage';
 import { MindMapViewer } from '@/components/shared/MindMapViewer';
+import { LazyErrorBoundary } from '@/components/shared/LazyErrorBoundary';
 import { PracticeSession } from './student/PracticeSession';
 import { TimedExamRunner } from './student/TimedExamRunner';
 import { StudentRecordsView } from './student/StudentRecordsView';
@@ -121,17 +118,17 @@ import { StudentRecordsView } from './student/StudentRecordsView';
 const StudentProgressSheet = lazy(() =>
   import('@/components/student/StudentProgressSheet').then((m) => ({ default: m.StudentProgressSheet }))
 );
-const InteractiveLessonReader = lazy(() =>
-  import('@/components/student/InteractiveLessonReader').then((m) => ({ default: m.InteractiveLessonReader }))
-);
 const CoordinatorPanel = lazy(() =>
   import('./student/CoordinatorPanel').then((m) => ({ default: m.CoordinatorPanel }))
 );
 const ControlledChatPanel = lazy(() =>
   import('./shared/ControlledChatPanel').then((m) => ({ default: m.ControlledChatPanel }))
 );
+const HeritageLibraryView = lazy(() =>
+  import('./student/HeritageLibraryView').then((m) => ({ default: m.HeritageLibraryView }))
+);
 
-type StudentTab = 'home' | 'study' | 'practice' | 'maps' | 'exam' | 'teacher' | 'records' | 'coordinator';
+type StudentTab = 'home' | 'study' | 'practice' | 'maps' | 'exam' | 'teacher' | 'records' | 'coordinator' | 'library';
 
 const SHORT_ROUND_SIZE = 10;
 
@@ -236,7 +233,6 @@ export function StudentApp({
   const [lessons, setLessons] = useState<LessonRow[]>([]);
   const [questions, setQuestions] = useState<QuestionRow[]>([]);
   const [mindMaps, setMindMaps] = useState<MindMapRow[]>([]);
-  const [interactivePack, setInteractivePack] = useState<InteractiveLessonPack | null>(null);
 
   // Student personal state
   const [progressMap, setProgressMap] = useState<Map<string, StudentProgressRow>>(() => new Map());
@@ -265,7 +261,7 @@ export function StudentApp({
   const [customOpen, setCustomOpen] = useState(false);
   const [lessonStep, setLessonStep] = useState<LessonStepKey>('book');
   const [lessonNotesOpen, setLessonNotesOpen] = useState(false);
-  const [lessonQaOpen, setLessonQaOpen] = useState(false);
+  const [libraryReaderActive, setLibraryReaderActive] = useState(false);
   const [lessonStepsDone, setLessonStepsDone] = useState<Set<LessonStepKey>>(() => new Set());
 
   const [lastStudyLoc, setLastStudyLoc] = useState<LastStudyLocation | null>(() =>
@@ -535,7 +531,6 @@ export function StudentApp({
       setSelectedLessonNo(null);
       setSelectedMapId(null);
       setCustomLessons(new Set());
-      setInteractivePack(null);
 
       const cached = await getCachedSubjectBundle(subjId);
       if (cached) {
@@ -620,21 +615,6 @@ export function StudentApp({
       void loadSubjectBundle(activeSubjectId);
     }
   }, [activeSubjectId, effectiveClassId, loadSubjectBundle]);
-
-  // Lazy-load optional Interactive Book Pack (IndexedDB offline-first) for active subject
-  useEffect(() => {
-    if (!activeSubject) {
-      setInteractivePack(null);
-      return;
-    }
-    let cancelled = false;
-    void fetchInteractivePack(activeSubject).then((pack) => {
-      if (!cancelled) setInteractivePack(pack);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [activeSubject]);
 
   // 3) Supabase Realtime Subscriptions
   useEffect(() => {
@@ -744,11 +724,6 @@ export function StudentApp({
     [mindMaps, unlockedLessonSet]
   );
 
-  const unlockedBookUnits = useMemo(
-    () => filterInteractiveUnitsByUnlockedLessons(interactivePack, unlockedLessonSet),
-    [interactivePack, unlockedLessonSet]
-  );
-
   const openStudyLesson = useCallback(
     (les: LessonRow) => {
       if (!isLessonUnlockedNow(les)) {
@@ -758,7 +733,6 @@ export function StudentApp({
       setSelectedLessonNo(les.lesson_no);
       setLessonStep('book');
       setLessonNotesOpen(false);
-      setLessonQaOpen(false);
       setLessonStepsDone(getLessonCompletedSteps(seat, les.subject_id, les.lesson_no));
 
       const savedNote = notesMap.get(`${les.subject_id}:${les.lesson_no}`);
@@ -1087,8 +1061,8 @@ export function StudentApp({
     { id: 'teacher', label: 'الرسائل', icon: MessageSquare },
   ];
 
-  // Focus Mode hides TopAppBar & BottomNav during active PracticeSession
-  const inFocusMode = Boolean(activePractice);
+  // Focus Mode hides TopAppBar & BottomNav during active PracticeSession or full-screen Heritage Reader
+  const inFocusMode = Boolean(activePractice) || (tab === 'library' && libraryReaderActive);
 
   return (
     <div className="min-h-dvh bg-background text-foreground">
@@ -1130,13 +1104,20 @@ export function StudentApp({
           setDailyReminderOn(next);
         }}
         onOpenMindMaps={() => setTab('maps')}
+        onOpenHeritageLibrary={() => setTab('library')}
         onOpenRecords={() => setTab('records')}
         onOpenCoordinator={() => setTab('coordinator')}
         onOpenSettings={onOpenSettings}
         onLogout={onLogout}
       />
 
-      <main className={`mx-auto max-w-4xl px-3.5 sm:px-5 ${inFocusMode ? 'pt-0 pb-6' : 'pt-4 app-pb'}`}>
+      <main
+        className={
+          tab === 'library' && libraryReaderActive
+            ? 'w-full p-0'
+            : `mx-auto max-w-4xl px-3.5 sm:px-5 ${inFocusMode ? 'pt-0 pb-6' : 'pt-4 app-pb'}`
+        }
+      >
         {!inFocusMode && <GlobalBannerBar banners={banners} />}
 
         {loadingBoot ? (
@@ -1418,6 +1399,24 @@ export function StudentApp({
 
                 {selectedLessonNo === null ? (
                   <div className="space-y-3">
+                    {/* Clean Entry to Built-in Heritage Library (without adding a 6th bottom tab) */}
+                    <button
+                      type="button"
+                      onClick={() => setTab('library')}
+                      className="flex min-h-[54px] w-full items-center justify-between gap-3 rounded-2xl border border-border bg-card px-4 py-2.5 text-right hover:border-[var(--g)] transition-colors cursor-pointer"
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--g)]/12 text-[var(--g)]">
+                          <Library className="h-4.5 w-4.5" />
+                        </span>
+                        <div className="min-w-0">
+                          <div className="font-heading text-sm font-bold text-foreground">المكتبة التراثية</div>
+                          <div className="text-xs text-muted-foreground truncate">الكتب المعتمدة والقراءة بدون إنترنت</div>
+                        </div>
+                      </div>
+                      <ChevronLeft className="h-4 w-4 shrink-0 text-muted-foreground" />
+                    </button>
+
                     {/* Unlocked Lessons ONLY at top */}
                     {unlockedLessons.length === 0 ? (
                       <Card>
@@ -1533,11 +1532,7 @@ export function StudentApp({
                     const les = lessons.find((l) => l.lesson_no === selectedLessonNo);
                     if (!les || !unlockedLessonSet.has(les.lesson_no)) return null;
                     const lesItems = studyItems.filter((q) => q.lesson_no === les.lesson_no);
-                    const lessonBookUnits = unlockedBookUnits.filter((u) => u.lesson_no === les.lesson_no);
                     const lessonMindMaps = unlockedMindMaps.filter((m) => m.lesson_no === les.lesson_no);
-                    const lessonPackTrees = (interactivePack?.trees || []).filter(
-                      (t) => t.lesson_no === les.lesson_no || lessonBookUnits.some((u) => u.id === t.unit)
-                    );
                     const orderTypes: QuestionRow['type'][] = ['card', 'cmp', 'dia', 'tf', 'multi', 'ord', 'mcq', 'sc'];
 
                     const markStep = (step: LessonStepKey) => {
@@ -1556,11 +1551,11 @@ export function StudentApp({
 
                         <h2 className="font-heading text-base font-bold leading-snug text-foreground">{les.name}</h2>
 
-                        {/* 3-Step Lesson Flow Bar: 1. الشرح/الكتاب -> 2. المشجّرة -> 3. اختبر نفسك */}
+                        {/* 3-Step Lesson Flow Bar: 1. الشرح والدرس -> 2. المشجّرة -> 3. اختبر نفسك */}
                         <div className="grid grid-cols-3 gap-1.5 rounded-2xl border border-border bg-card p-1.5">
                           {(
                             [
-                              { key: 'book' as const, label: 'الشرح والكتاب' },
+                              { key: 'book' as const, label: 'الشرح والدرس' },
                               { key: 'map' as const, label: 'المشجّرة' },
                               { key: 'practice' as const, label: 'اختبر نفسك' },
                             ]
@@ -1592,23 +1587,9 @@ export function StudentApp({
                           })}
                         </div>
 
-                        {/* STEP 1: Calm Book Page (Slim Dock houses الفهرس | المتن وحده | التسميع | الإثراءات | البحث) */}
+                        {/* STEP 1: Lesson PDF, Notes, and Q&A Review Cards */}
                         {lessonStep === 'book' && (
                           <div className="space-y-3.5">
-                            {interactivePack && lessonBookUnits.length > 0 && (
-                              <Suspense fallback={<PageSkeleton />}>
-                                <InteractiveLessonReader
-                                  pack={interactivePack}
-                                  subjectId={les.subject_id}
-                                  unlockedLessonNos={unlockedLessonSet}
-                                  lessonNo={les.lesson_no}
-                                  showTashkeel={showTashkeel}
-                                  isStaff={isPreview}
-                                  onUnitCompleted={() => markStep('book')}
-                                />
-                              </Suspense>
-                            )}
-
                             {/* Lesson PDF Handout */}
                             {les.pdf_url && (
                               <Button
@@ -1659,86 +1640,71 @@ export function StudentApp({
                               )}
                             </div>
 
-                            {/* Lesson Q&A Review Cards (Collapsed by default if Interactive Book is present) */}
+                            {/* Lesson Q&A Review Cards */}
                             {lesItems.length > 0 && (
                               <div className="space-y-2.5">
-                                {lessonBookUnits.length > 0 ? (
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      setLessonQaOpen((v) => !v);
-                                      markStep('book');
-                                    }}
-                                    className="flex min-h-[46px] w-full items-center justify-between gap-2 rounded-2xl border border-border bg-card px-4 py-2 text-right text-xs font-bold text-foreground cursor-pointer"
-                                  >
-                                    <span>مراجعة أسئلة الدرس ({lesItems.length})</span>
-                                    {lessonQaOpen ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
-                                  </button>
-                                ) : null}
-
-                                {(lessonBookUnits.length === 0 || lessonQaOpen) &&
-                                  orderTypes.map((t) => {
-                                    const group = lesItems
-                                      .filter((q) => q.type === t)
-                                      .sort((a, b) => questionFreq(b) - questionFreq(a));
-                                    if (group.length === 0) return null;
-                                    return (
-                                      <div key={t} className="space-y-2">
-                                        <h3 className="font-heading text-xs font-bold text-[var(--g)]">
-                                          {QUESTION_TYPE_AR[t]} ({group.length})
-                                        </h3>
-                                        {group.map((q) => (
-                                          <Card key={q.id}>
-                                            <CardContent className="p-3.5 space-y-2 text-xs">
-                                              <div className="flex items-start justify-between gap-2">
-                                                <div className="font-bold text-sm leading-relaxed text-foreground">
-                                                  {q.question}
-                                                </div>
-                                                <button
-                                                  type="button"
-                                                  onClick={() => void handleToggleBookmark(q)}
-                                                  className="p-1.5 rounded-lg hover:bg-muted cursor-pointer shrink-0"
-                                                  aria-label="المفضلة"
-                                                >
-                                                  <Bookmark
-                                                    className={`h-4 w-4 ${
-                                                      bookmarkedIds.has(q.id)
-                                                        ? 'fill-[var(--gold)] text-[var(--gold)]'
-                                                        : 'text-muted-foreground'
-                                                    }`}
-                                                  />
-                                                </button>
+                                {orderTypes.map((t) => {
+                                  const group = lesItems
+                                    .filter((q) => q.type === t)
+                                    .sort((a, b) => questionFreq(b) - questionFreq(a));
+                                  if (group.length === 0) return null;
+                                  return (
+                                    <div key={t} className="space-y-2">
+                                      <h3 className="font-heading text-xs font-bold text-[var(--g)]">
+                                        {QUESTION_TYPE_AR[t]} ({group.length})
+                                      </h3>
+                                      {group.map((q) => (
+                                        <Card key={q.id}>
+                                          <CardContent className="p-3.5 space-y-2 text-xs">
+                                            <div className="flex items-start justify-between gap-2">
+                                              <div className="font-bold text-sm leading-relaxed text-foreground">
+                                                {q.question}
                                               </div>
-                                              {q.type === 'dia' && Boolean(q.data_json?.img) && (
-                                                <DiagramImage
-                                                  diagramKey={String(q.data_json.img)}
-                                                  spots={
-                                                    Array.isArray(q.data_json?.spots)
-                                                      ? (q.data_json.spots as { n: number; x: number; y: number; lab: string }[])
-                                                      : undefined
-                                                  }
-                                                  showLabels
+                                              <button
+                                                type="button"
+                                                onClick={() => void handleToggleBookmark(q)}
+                                                className="p-1.5 rounded-lg hover:bg-muted cursor-pointer shrink-0"
+                                                aria-label="المفضلة"
+                                              >
+                                                <Bookmark
+                                                  className={`h-4 w-4 ${
+                                                    bookmarkedIds.has(q.id)
+                                                      ? 'fill-[var(--gold)] text-[var(--gold)]'
+                                                      : 'text-muted-foreground'
+                                                  }`}
                                                 />
-                                              )}
-                                              <div className="rounded-xl bg-muted/60 p-2.5 leading-relaxed text-foreground">
-                                                <span className="font-bold text-[var(--ok)]">الإجابة: </span>
-                                                {q.type === 'tf'
-                                                  ? q.answer === 'خطأ'
-                                                    ? `خطأ — ${q.correction}`
-                                                    : 'صح'
-                                                  : q.type === 'multi' || q.type === 'ord' || q.type === 'sc'
-                                                  ? splitPipes(q.answer).join(' • ')
-                                                  : q.answer}
-                                              </div>
-                                              {q.explanation && (
-                                                <p className="text-muted-foreground leading-relaxed">{q.explanation}</p>
-                                              )}
-                                            </CardContent>
-                                          </Card>
-                                        ))}
-                                      </div>
-                                    );
-                                  })}
+                                              </button>
+                                            </div>
+                                            {q.type === 'dia' && Boolean(q.data_json?.img) && (
+                                              <DiagramImage
+                                                diagramKey={String(q.data_json.img)}
+                                                spots={
+                                                  Array.isArray(q.data_json?.spots)
+                                                    ? (q.data_json.spots as { n: number; x: number; y: number; lab: string }[])
+                                                    : undefined
+                                                }
+                                                showLabels
+                                              />
+                                            )}
+                                            <div className="rounded-xl bg-muted/60 p-2.5 leading-relaxed text-foreground">
+                                              <span className="font-bold text-[var(--ok)]">الإجابة: </span>
+                                              {q.type === 'tf'
+                                                ? q.answer === 'خطأ'
+                                                  ? `خطأ — ${q.correction}`
+                                                  : 'صح'
+                                                : q.type === 'multi' || q.type === 'ord' || q.type === 'sc'
+                                                ? splitPipes(q.answer).join(' • ')
+                                                : q.answer}
+                                            </div>
+                                            {q.explanation && (
+                                              <p className="text-muted-foreground leading-relaxed">{q.explanation}</p>
+                                            )}
+                                          </CardContent>
+                                        </Card>
+                                      ))}
+                                    </div>
+                                  );
+                                })}
                               </div>
                             )}
 
@@ -1749,7 +1715,7 @@ export function StudentApp({
                               className="w-full"
                               onClick={() => {
                                 markStep('book');
-                                if (lessonMindMaps.length > 0 || lessonPackTrees.length > 0) {
+                                if (lessonMindMaps.length > 0) {
                                   setLessonStep('map');
                                   markStep('map');
                                 } else {
@@ -1758,7 +1724,7 @@ export function StudentApp({
                               }}
                             >
                               <span>
-                                {lessonMindMaps.length > 0 || lessonPackTrees.length > 0
+                                {lessonMindMaps.length > 0
                                   ? 'الانتقال إلى المشجّرة'
                                   : 'اختبر نفسك في هذا الدرس'}
                               </span>
@@ -1769,7 +1735,7 @@ export function StudentApp({
                         {/* STEP 2: Lesson Mind Maps (with Recall Mode) */}
                         {lessonStep === 'map' && (
                           <div className="space-y-3">
-                            {lessonMindMaps.length === 0 && lessonPackTrees.length === 0 ? (
+                            {lessonMindMaps.length === 0 ? (
                               <Card>
                                 <CardContent className="p-6 text-center space-y-3">
                                   <GitFork className="mx-auto h-7 w-7 text-muted-foreground" />
@@ -1777,14 +1743,9 @@ export function StudentApp({
                                 </CardContent>
                               </Card>
                             ) : (
-                              <>
-                                {lessonMindMaps.map((m) => (
-                                  <MindMapViewer key={m.id} tree={m.tree_json} title={m.title} />
-                                ))}
-                                {lessonPackTrees.map((t) => (
-                                  <MindMapViewer key={`pack-${t.id}`} tree={t.root} title={t.title} />
-                                ))}
-                              </>
+                              lessonMindMaps.map((m) => (
+                                <MindMapViewer key={m.id} tree={m.tree_json} title={m.title} />
+                              ))
                             )}
                             <Button
                               type="button"
@@ -2239,20 +2200,25 @@ export function StudentApp({
 
             {/* ==================== TAB 6: MESSAGES (الرسائل — ALWAYS ENABLED) ==================== */}
             {tab === 'teacher' && (
-              <Suspense fallback={<PageSkeleton />}>
-                <ControlledChatPanel
-                  mode="student"
-                  profile={profile}
-                  classId={effectiveClassId}
-                  classNameAr={classNameAr}
-                  subjects={subjects}
-                  initialSubjectId={activeSubject?.subject_id || subjects[0]?.subject_id || ''}
-                  studentMutedUntil={chatMutedUntil}
-                  isPreview={isPreview}
-                  initialQuestionDraft={chatQuestionDraft}
-                  onClearQuestionDraft={() => setChatQuestionDraft(null)}
-                />
-              </Suspense>
+              <LazyErrorBoundary
+                sectionLabel="الرسائل"
+                resetKey={`student-chat-${effectiveClassId}-${activeSubject?.subject_id || ''}`}
+              >
+                <Suspense fallback={<PageSkeleton />}>
+                  <ControlledChatPanel
+                    mode="student"
+                    profile={profile}
+                    classId={effectiveClassId}
+                    classNameAr={classNameAr}
+                    subjects={subjects}
+                    initialSubjectId={activeSubject?.subject_id || subjects[0]?.subject_id || ''}
+                    studentMutedUntil={chatMutedUntil}
+                    isPreview={isPreview}
+                    initialQuestionDraft={chatQuestionDraft}
+                    onClearQuestionDraft={() => setChatQuestionDraft(null)}
+                  />
+                </Suspense>
+              </LazyErrorBoundary>
             )}
 
             {/* ==================== TAB 7: RECORDS ==================== */}
@@ -2281,15 +2247,36 @@ export function StudentApp({
                 <Button size="sm" variant="outline" onClick={() => setTab('home')}>
                   العودة للرئيسية
                 </Button>
+                <LazyErrorBoundary sectionLabel="مهام المنسّق" resetKey={`coord-${effectiveClassId}`}>
+                  <Suspense fallback={<PageSkeleton />}>
+                    <CoordinatorPanel
+                      classId={effectiveClassId}
+                      classNameAr={classNameAr}
+                      coordinatorSeat={seat}
+                      subjects={subjects}
+                    />
+                  </Suspense>
+                </LazyErrorBoundary>
+              </div>
+            )}
+
+            {/* ==================== TAB 9: BUILT-IN HERITAGE LIBRARY (LAZY) ==================== */}
+            {tab === 'library' && (
+              <LazyErrorBoundary sectionLabel="المكتبة التراثية" resetKey={`lib-${effectiveClassId}`}>
                 <Suspense fallback={<PageSkeleton />}>
-                  <CoordinatorPanel
+                  <HeritageLibraryView
                     classId={effectiveClassId}
                     classNameAr={classNameAr}
-                    coordinatorSeat={seat}
                     subjects={subjects}
+                    initialShowTashkeel={showTashkeel}
+                    onExitLibrary={() => {
+                      setLibraryReaderActive(false);
+                      setTab('study');
+                    }}
+                    onReaderActiveChange={setLibraryReaderActive}
                   />
                 </Suspense>
-              </div>
+              </LazyErrorBoundary>
             )}
           </BlurFade>
         )}
@@ -2306,7 +2293,7 @@ export function StudentApp({
               const Icon = item.icon;
               const active =
                 tab === item.id ||
-                (item.id === 'study' && tab === 'maps') ||
+                (item.id === 'study' && (tab === 'maps' || tab === 'library')) ||
                 (item.id === 'home' && (tab === 'records' || tab === 'coordinator'));
               return (
                 <button
@@ -2337,18 +2324,20 @@ export function StudentApp({
 
       {/* Lazy Progress Sheet («تقدّمي»: Mastery Curve + Badges + Leaderboard) */}
       {progressSheetOpen && (
-        <Suspense fallback={null}>
-          <StudentProgressSheet
-            open={progressSheetOpen}
-            onOpenChange={setProgressSheetOpen}
-            subjectName={activeSubject?.name || ''}
-            subjectKind={activeSubject?.kind}
-            masteryByLesson={masteryByLesson}
-            goalPct={Math.round((activeSubject?.mastery_goal || 0.8) * 100)}
-            badges={badges}
-            leaderboard={leaderboard}
-          />
-        </Suspense>
+        <LazyErrorBoundary sectionLabel="تقدّمي" resetKey="progress-sheet">
+          <Suspense fallback={null}>
+            <StudentProgressSheet
+              open={progressSheetOpen}
+              onOpenChange={setProgressSheetOpen}
+              subjectName={activeSubject?.name || ''}
+              subjectKind={activeSubject?.kind}
+              masteryByLesson={masteryByLesson}
+              goalPct={Math.round((activeSubject?.mastery_goal || 0.8) * 100)}
+              badges={badges}
+              leaderboard={leaderboard}
+            />
+          </Suspense>
+        </LazyErrorBoundary>
       )}
 
       {/* Upgraded Subject Switcher Modal (shows Unlocked Lessons Count + Mastery % per Subject) */}

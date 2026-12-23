@@ -711,6 +711,26 @@ export function SettingsDialog({
                   <Trash2 className="h-3.5 w-3.5" />
                   <span>مسح الكاش</span>
                 </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="col-span-2"
+                  disabled={clearingCache}
+                  onClick={async () => {
+                    setClearingCache(true);
+                    try {
+                      const mod = await import('@/lib/heritageLibraryStore');
+                      await mod.clearLibraryCache();
+                      toast.success('تم مسح كاش المكتبة التراثية');
+                    } finally {
+                      setClearingCache(false);
+                    }
+                  }}
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  <span>مسح كاش المكتبة التراثية</span>
+                </Button>
               </div>
             )}
           </div>

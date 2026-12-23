@@ -902,57 +902,6 @@ Deno.serve(async (req: Request) => {
       });
     }
 
-    if (action === 'save_interactive_pack') {
-      const subjectId = String(body.subject_id || '').trim();
-      const packPath = String(body.pack_path || '').trim();
-      if (!subjectId || !packPath) {
-        return json({ ok: false, msg: 'معرّف المادة ومسار الحزمة مطلوبان' }, 400);
-      }
-      if (ctx.role === 'assistant') {
-        return json({ ok: false, msg: 'هذا الإجراء متاح للمالك والمشرف والمعلم المسند فقط' }, 403);
-      }
-      if (!(await canAccessSubject(admin, ctx, subjectId))) {
-        return json({ ok: false, msg: 'لا تملك صلاحية على هذه المادة' }, 403);
-      }
-      if (
-        !packPath.startsWith(`${subjectId}/`) ||
-        !packPath.endsWith('.json') ||
-        packPath.includes('..') ||
-        !/^[a-zA-Z0-9_./-]+$/.test(packPath)
-      ) {
-        return json({ ok: false, msg: 'مسار حزمة JSON غير صالح' }, 400);
-      }
-
-      const { data: subRow, error: subErr } = await admin
-        .from('subjects')
-        .select('interactive_pack_version')
-        .eq('subject_id', subjectId)
-        .single();
-      if (subErr) throw subErr;
-
-      const nextVersion = Number(subRow?.interactive_pack_version || 0) + 1;
-      const { error: updErr } = await admin
-        .from('subjects')
-        .update({
-          interactive_pack_path: packPath,
-          interactive_pack_version: nextVersion,
-        })
-        .eq('subject_id', subjectId);
-      if (updErr) throw updErr;
-
-      await writeAudit(admin, ctx, 'save_interactive_pack', 'subject', subjectId, {
-        pack_path: packPath,
-        version: nextVersion,
-      });
-
-      return json({
-        ok: true,
-        subject_id: subjectId,
-        interactive_pack_path: packPath,
-        interactive_pack_version: nextVersion,
-      });
-    }
-
     // -------------------------------------------------------------------------
     // 6) QUESTIONS, RESERVE PROMOTION, EXCEL IMPORT, MIND MAPS
     // -------------------------------------------------------------------------
@@ -1732,6 +1681,111 @@ Deno.serve(async (req: Request) => {
       }
       await writeAudit(admin, ctx, 'update_settings', 'app_settings', 'bulk', { keys: Object.keys(entries) });
       return json({ ok: true });
+    }
+
+    // -------------------------------------------------------------------------
+    // 11b) HERITAGE LIBRARY GOVERNANCE (Owner & General Supervisor ONLY)
+    // -------------------------------------------------------------------------
+    if (action === 'upsert_curated_book') {
+      if (!isAdmin(ctx)) {
+        return json({ ok: false, msg: 'إدارة الكتب المعتمدة للمكتبة التراثية متاحة للمالك والمشرف العام فقط' }, 403);
+      }
+      const b = body.book || body;
+      const id = b.id ? String(b.id).trim() : '';
+      const turathBookId = String(b.turath_book_id || '').trim();
+      const title = String(b.title || '').trim().slice(0, 220);
+      const author = String(b.author || '').trim().slice(0, 160);
+      const classId = String(b.class_id || '').trim();
+      const subjectIdRaw = String(b.subject_id || '').trim();
+      const subjectId = subjectIdRaw ? subjectIdRaw : null;
+      const tier = b.tier === 'supplementary' ? 'supplementary' : 'primary';
+      const directorNote = String(b.director_note || '').trim().slice(0, 300);
+      const sortOrder = Number.isFinite(Number(b.sort_order)) ? Math.round(Number(b.sort_order)) : 0;
+
+      if (!/^\d+$/.test(turathBookId)) {
+        return json({ ok: false, msg: 'معرّف الكتاب الرقمي في المكتبة التراثية غير صالح' }, 400);
+      }
+      if (!title || !classId) {
+        return json({ ok: false, msg: 'اسم الكتاب والفرقة الدراسية مطلوبان' }, 400);
+      }
+
+      const payload = {
+        turath_book_id: turathBookId,
+        title,
+        author,
+        class_id: classId,
+        subject_id: subjectId,
+        tier,
+        director_note: directorNote,
+        sort_order: sortOrder,
+        created_by: ctx.teacher_id,
+      };
+
+      const query = id
+        ? admin.from('curated_library_books').update(payload).eq('id', id).select('*').single()
+        : admin
+            .from('curated_library_books')
+            .upsert(payload, { onConflict: 'class_id,turath_book_id' })
+            .select('*')
+            .single();
+
+      const { data: saved, error } = await query;
+      if (error) throw error;
+
+      await writeAudit(admin, ctx, 'upsert_curated_book', 'curated_library_book', saved.id, {
+        class_id: classId,
+        turath_book_id: turathBookId,
+        tier,
+        sort_order: sortOrder,
+      });
+      return json({ ok: true, book: saved });
+    }
+
+    if (action === 'delete_curated_book') {
+      if (!isAdmin(ctx)) {
+        return json({ ok: false, msg: 'حذف الكتب المعتمدة متاح للمالك والمشرف العام فقط' }, 403);
+      }
+      const id = String(body.id || '').trim();
+      if (!id) return json({ ok: false, msg: 'معرّف السجل مطلوب' }, 400);
+
+      const { data: existing } = await admin
+        .from('curated_library_books')
+        .select('id, class_id, turath_book_id, title')
+        .eq('id', id)
+        .maybeSingle();
+      if (!existing) return json({ ok: false, msg: 'الكتاب غير موجود في قائمة الفرقة' }, 404);
+
+      const { error } = await admin.from('curated_library_books').delete().eq('id', id);
+      if (error) throw error;
+
+      await writeAudit(admin, ctx, 'delete_curated_book', 'curated_library_book', id, {
+        class_id: existing.class_id,
+        turath_book_id: existing.turath_book_id,
+        title: existing.title,
+      });
+      return json({ ok: true });
+    }
+
+    if (action === 'set_class_free_search') {
+      if (!isAdmin(ctx)) {
+        return json({ ok: false, msg: 'التحكم بالبحث الحر للفرق متاح للمالك والمشرف العام فقط' }, 403);
+      }
+      const classId = String(body.class_id || '').trim();
+      const allowFreeSearch = Boolean(body.allow_free_search);
+      if (!classId) return json({ ok: false, msg: 'معرّف الفرقة مطلوب' }, 400);
+
+      const { data: updated, error } = await admin
+        .from('classes')
+        .update({ allow_free_search: allowFreeSearch })
+        .eq('class_id', classId)
+        .select('class_id, name, allow_free_search')
+        .single();
+      if (error) throw error;
+
+      await writeAudit(admin, ctx, 'set_class_free_search', 'class', classId, {
+        allow_free_search: allowFreeSearch,
+      });
+      return json({ ok: true, class: updated });
     }
 
     if (action === 'get_email_relay_status') {

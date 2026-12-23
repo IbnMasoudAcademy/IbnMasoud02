@@ -47,7 +47,7 @@ async function getValidAccessToken(): Promise<{ token: string | null; rejectedRe
 }
 
 async function callEdgeFunction<T = Record<string, unknown>>(
-  fnName: 'auth-login' | 'staff-actions' | 'submit-exam',
+  fnName: 'auth-login' | 'staff-actions' | 'submit-exam' | 'library-search',
   payload: Record<string, unknown>,
   requireAuth = false
 ): Promise<T & { ok: boolean; msg?: string; auth?: boolean; code?: string }> {
@@ -158,4 +158,8 @@ export function callStaffAction<T = Record<string, unknown>>(payload: Record<str
 
 export function callSubmitExam<T = Record<string, unknown>>(payload: Record<string, unknown>) {
   return callEdgeFunction<T>('submit-exam', payload, true);
+}
+
+export function callLibrarySearch<T = Record<string, unknown>>(payload: Record<string, unknown>) {
+  return callEdgeFunction<T>('library-search', payload, true);
 }

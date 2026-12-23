@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   CalendarCheck2,
   Download,
@@ -57,7 +57,7 @@ export function AttendanceAndGradesPanel({
   manualGrades,
   onRefresh,
 }: Props) {
-  const activeStudents = students.filter((s) => s.is_active);
+  const activeStudents = useMemo(() => students.filter((s) => s.is_active), [students]);
   const isTilawah = subject.kind === 'تلاوة';
 
   const [subTab, setSubTab] = useState<'attendance' | 'grades'>('attendance');
@@ -76,7 +76,19 @@ export function AttendanceAndGradesPanel({
   const [gradeFile, setGradeFile] = useState<File | null>(null);
   const [savingGrade, setSavingGrade] = useState(false);
 
-  // Load existing session for chosen date if present
+  // Keep gradeSeat valid whenever class or activeStudents list changes
+  useEffect(() => {
+    if (activeStudents.length === 0) {
+      if (gradeSeat) setGradeSeat('');
+      return;
+    }
+    const stillValid = activeStudents.some((s) => String(s.seat) === gradeSeat);
+    if (!stillValid) {
+      setGradeSeat(String(activeStudents[0].seat));
+    }
+  }, [activeStudents, gradeSeat]);
+
+  // Load existing session & attendance records for chosen date/subject (including when records load async!)
   useEffect(() => {
     const existingSes = sessions.find(
       (s) => s.session_date === date && s.subject_id === subject.subject_id
@@ -97,8 +109,7 @@ export function AttendanceAndGradesPanel({
     });
     setDrafts(map);
     setSessionNote(existingSes?.note || '');
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [date, subject.subject_id, sessions.length, students.length]);
+  }, [date, subject.subject_id, sessions, records, activeStudents]);
 
   const setAllStatus = (status: 'present' | 'excused' | 'absent') => {
     setDrafts((prev) => {
@@ -111,16 +122,30 @@ export function AttendanceAndGradesPanel({
   };
 
   const handleSaveAttendance = async () => {
+    if (activeStudents.length === 0) {
+      toast.info('لا يوجد طلاب نشطون في هذه الفرقة لتسجيل الحضور');
+      return;
+    }
     setSavingAtt(true);
     try {
-      const payload = Object.values(drafts).map((d) => ({
-        seat: d.seat,
-        status: d.status,
-        portion: d.portion,
-        tajweed_grade: d.tajweed_grade === '' ? null : Number(d.tajweed_grade),
-        hifz_grade: d.hifz_grade === '' ? null : Number(d.hifz_grade),
-        note: d.note,
-      }));
+      const payload = activeStudents.map((st) => {
+        const d = drafts[st.seat] || {
+          seat: st.seat,
+          status: 'present' as const,
+          portion: '',
+          tajweed_grade: '',
+          hifz_grade: '',
+          note: '',
+        };
+        return {
+          seat: d.seat,
+          status: d.status,
+          portion: d.portion,
+          tajweed_grade: d.tajweed_grade === '' ? null : Number(d.tajweed_grade),
+          hifz_grade: d.hifz_grade === '' ? null : Number(d.hifz_grade),
+          note: d.note,
+        };
+      });
       const res = await callStaffAction({
         action: 'save_attendance',
         session_date: date,
@@ -135,6 +160,8 @@ export function AttendanceAndGradesPanel({
       }
       toast.success('تم حفظ كشف الحضور والتقييمات بنجاح');
       onRefresh();
+    } catch {
+      toast.error('تعذّر الاتصال بالخادم — تحقق من الإنترنت ثم حاول مرة أخرى');
     } finally {
       setSavingAtt(false);
     }
@@ -196,6 +223,8 @@ export function AttendanceAndGradesPanel({
       setGradeNote('');
       setGradeFile(null);
       onRefresh();
+    } catch {
+      toast.error('تعذّر الاتصال بالخادم — تحقق من الإنترنت ثم حاول مرة أخرى');
     } finally {
       setSavingGrade(false);
     }
@@ -372,92 +401,103 @@ export function AttendanceAndGradesPanel({
             </div>
 
             <div className="space-y-2">
-              {activeStudents.map((st) => {
-                const d = drafts[st.seat] || {
-                  seat: st.seat,
-                  status: 'present',
-                  portion: '',
-                  tajweed_grade: '',
-                  hifz_grade: '',
-                  note: '',
-                };
-                return (
-                  <div key={st.seat} className="rounded-2xl border border-border bg-muted/30 p-3 space-y-2.5">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div>
-                        <span className="font-heading text-xs font-bold">{st.name}</span>
-                        <span className="mr-2 text-[11px] text-muted-foreground tabular-nums">#{st.seat}</span>
+              {activeStudents.length === 0 ? (
+                <div className="rounded-2xl border border-dashed border-border bg-muted/30 p-6 text-center text-xs text-muted-foreground">
+                  لا يوجد طلاب نشطون مسجّلون في هذه الفرقة حالياً. يمكنك إضافة طلاب من تبويب «الطلاب».
+                </div>
+              ) : (
+                activeStudents.map((st) => {
+                  const d = drafts[st.seat] || {
+                    seat: st.seat,
+                    status: 'present',
+                    portion: '',
+                    tajweed_grade: '',
+                    hifz_grade: '',
+                    note: '',
+                  };
+                  return (
+                    <div key={st.seat} className="rounded-2xl border border-border bg-muted/30 p-3 space-y-2.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <span className="font-heading text-xs font-bold">{st.name}</span>
+                          <span className="mr-2 text-[11px] text-muted-foreground tabular-nums">#{st.seat}</span>
+                        </div>
+                        <div className="grid grid-cols-3 gap-1">
+                          {(['present', 'excused', 'absent'] as const).map((statusVal) => {
+                            const label =
+                              statusVal === 'present' ? 'حاضر' : statusVal === 'excused' ? 'بعذر' : 'غائب';
+                            const active = d.status === statusVal;
+                            const tone =
+                              statusVal === 'present'
+                                ? 'bg-[var(--ok)] text-white'
+                                : statusVal === 'excused'
+                                ? 'bg-[var(--gold)] text-[#1D1500]'
+                                : 'bg-[var(--no)] text-white';
+                            return (
+                              <button
+                                key={statusVal}
+                                type="button"
+                                onClick={() =>
+                                  setDrafts((prev) => ({ ...prev, [st.seat]: { ...d, status: statusVal } }))
+                                }
+                                className={`min-h-[34px] rounded-lg px-2.5 text-xs font-bold transition-all cursor-pointer ${
+                                  active ? tone : 'border border-border bg-card text-muted-foreground'
+                                }`}
+                              >
+                                {label}
+                              </button>
+                            );
+                          })}
+                        </div>
                       </div>
-                      <div className="grid grid-cols-3 gap-1">
-                        {(['present', 'excused', 'absent'] as const).map((statusVal) => {
-                          const label =
-                            statusVal === 'present' ? 'حاضر' : statusVal === 'excused' ? 'بعذر' : 'غائب';
-                          const active = d.status === statusVal;
-                          const tone =
-                            statusVal === 'present'
-                              ? 'bg-[var(--ok)] text-white'
-                              : statusVal === 'excused'
-                              ? 'bg-[var(--gold)] text-[#1D1500]'
-                              : 'bg-[var(--no)] text-white';
-                          return (
-                            <button
-                              key={statusVal}
-                              type="button"
-                              onClick={() =>
-                                setDrafts((prev) => ({ ...prev, [st.seat]: { ...d, status: statusVal } }))
-                              }
-                              className={`min-h-[34px] rounded-lg px-2.5 text-xs font-bold transition-all cursor-pointer ${
-                                active ? tone : 'border border-border bg-card text-muted-foreground'
-                              }`}
-                            >
-                              {label}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
 
-                    {/* Quran / Tilawah Oral Evaluation Bank */}
-                    {(isTilawah || d.portion || d.tajweed_grade || d.hifz_grade) && d.status !== 'absent' && (
-                      <div className="grid grid-cols-2 gap-2 pt-2 border-t border-border/60 sm:grid-cols-4">
-                        <Input
-                          placeholder="المقدار (مثال: 3 صفحات)"
-                          value={d.portion}
-                          onChange={(e) =>
-                            setDrafts((prev) => ({ ...prev, [st.seat]: { ...d, portion: e.target.value } }))
-                          }
-                        />
-                        <Input
-                          type="number"
-                          placeholder="درجة التجويد"
-                          value={d.tajweed_grade}
-                          onChange={(e) =>
-                            setDrafts((prev) => ({ ...prev, [st.seat]: { ...d, tajweed_grade: e.target.value } }))
-                          }
-                        />
-                        <Input
-                          type="number"
-                          placeholder="درجة الحفظ"
-                          value={d.hifz_grade}
-                          onChange={(e) =>
-                            setDrafts((prev) => ({ ...prev, [st.seat]: { ...d, hifz_grade: e.target.value } }))
-                          }
-                        />
-                        <Input
-                          placeholder="ملاحظة شفوية"
-                          value={d.note}
-                          onChange={(e) =>
-                            setDrafts((prev) => ({ ...prev, [st.seat]: { ...d, note: e.target.value } }))
-                          }
-                        />
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
+                      {/* Quran / Tilawah Oral Evaluation Bank */}
+                      {(isTilawah || d.portion || d.tajweed_grade || d.hifz_grade) && d.status !== 'absent' && (
+                        <div className="grid grid-cols-2 gap-2 pt-2 border-t border-border/60 sm:grid-cols-4">
+                          <Input
+                            placeholder="المقدار (مثال: 3 صفحات)"
+                            value={d.portion}
+                            onChange={(e) =>
+                              setDrafts((prev) => ({ ...prev, [st.seat]: { ...d, portion: e.target.value } }))
+                            }
+                          />
+                          <Input
+                            type="number"
+                            placeholder="درجة التجويد"
+                            value={d.tajweed_grade}
+                            onChange={(e) =>
+                              setDrafts((prev) => ({ ...prev, [st.seat]: { ...d, tajweed_grade: e.target.value } }))
+                            }
+                          />
+                          <Input
+                            type="number"
+                            placeholder="درجة الحفظ"
+                            value={d.hifz_grade}
+                            onChange={(e) =>
+                              setDrafts((prev) => ({ ...prev, [st.seat]: { ...d, hifz_grade: e.target.value } }))
+                            }
+                          />
+                          <Input
+                            placeholder="ملاحظة شفوية"
+                            value={d.note}
+                            onChange={(e) =>
+                              setDrafts((prev) => ({ ...prev, [st.seat]: { ...d, note: e.target.value } }))
+                            }
+                          />
+                        </div>
+                      )}
+                    </div>
+                  );
+                })
+              )}
             </div>
 
-            <Button size="lg" className="w-full" disabled={savingAtt} onClick={() => void handleSaveAttendance()}>
+            <Button
+              size="lg"
+              className="w-full"
+              disabled={savingAtt || activeStudents.length === 0}
+              onClick={() => void handleSaveAttendance()}
+            >
               {savingAtt ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
               <span>حفظ الحضور والتقييمات</span>
             </Button>

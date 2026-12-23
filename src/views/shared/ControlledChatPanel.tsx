@@ -137,6 +137,8 @@ export function ControlledChatPanel({
   const [muteHours, setMuteHours] = useState<number>(24);
 
   const feedBottomRef = useRef<HTMLDivElement | null>(null);
+  const settingsRef = useRef<ChannelSettingsRow | null>(null);
+  settingsRef.current = settings;
 
   useEffect(() => {
     if (initialQuestionDraft) {
@@ -148,23 +150,45 @@ export function ControlledChatPanel({
     }
   }, [initialQuestionDraft]);
 
+  // Keep selectedSubjectId synced when user switches class/subject from TopAppBar
   useEffect(() => {
-    if (!selectedSubjectId && subjects[0]) {
-      setSelectedSubjectId(subjects[0].subject_id);
+    if (subjects.length === 0) {
+      if (selectedSubjectId) setSelectedSubjectId('');
+      return;
     }
-  }, [selectedSubjectId, subjects]);
+    const currentValid = subjects.some((s) => s.subject_id === selectedSubjectId);
+    if (!currentValid) {
+      const nextId =
+        (initialSubjectId && subjects.some((s) => s.subject_id === initialSubjectId) ? initialSubjectId : '') ||
+        subjects[0].subject_id;
+      setSelectedSubjectId(nextId);
+    }
+  }, [initialSubjectId, selectedSubjectId, subjects]);
 
   useEffect(() => {
-    if (isStaff && !selectedStudentSeat && students[0]) {
+    if (initialSubjectId && subjects.some((s) => s.subject_id === initialSubjectId)) {
+      setSelectedSubjectId(initialSubjectId);
+    }
+  }, [initialSubjectId, subjects]);
+
+  // Keep selectedStudentSeat valid for the current class in Staff mode
+  useEffect(() => {
+    if (!isStaff) return;
+    if (students.length === 0) {
+      if (selectedStudentSeat !== 0) setSelectedStudentSeat(0);
+      return;
+    }
+    if (!students.some((st) => st.seat === selectedStudentSeat)) {
       setSelectedStudentSeat(students[0].seat);
     }
   }, [isStaff, selectedStudentSeat, students]);
 
   const activeChannelKey = useMemo(() => {
     if (channelType === 'admin_broadcast') return 'admin:broadcast';
-    if (channelType === 'cohort') return `cohort:${classId}`;
-    if (channelType === 'subject') return `subject:${selectedSubjectId}`;
+    if (channelType === 'cohort') return classId ? `cohort:${classId}` : '';
+    if (channelType === 'subject') return selectedSubjectId ? `subject:${selectedSubjectId}` : '';
     const targetSeat = isStaff ? selectedStudentSeat : profile.seat || 0;
+    if (!selectedSubjectId || !targetSeat) return '';
     return `dm:${selectedSubjectId}:${targetSeat}`;
   }, [channelType, classId, isStaff, profile.seat, selectedStudentSeat, selectedSubjectId]);
 
@@ -193,11 +217,15 @@ export function ControlledChatPanel({
   const markChannelRead = useCallback(
     async (chKey: string) => {
       if (isPreview || !chKey) return;
-      await supabase.from('message_reads').upsert(
-        { user_key: userKey, channel_key: chKey, last_read_at: new Date().toISOString() },
-        { onConflict: 'user_key,channel_key' }
-      );
-      setUnreadByChannel((prev) => ({ ...prev, [chKey]: 0 }));
+      try {
+        await supabase.from('message_reads').upsert(
+          { user_key: userKey, channel_key: chKey, last_read_at: new Date().toISOString() },
+          { onConflict: 'user_key,channel_key' }
+        );
+        setUnreadByChannel((prev) => ({ ...prev, [chKey]: 0 }));
+      } catch {
+        // Ignore transient offline / read-receipt errors
+      }
     },
     [isPreview, userKey]
   );
@@ -205,54 +233,66 @@ export function ControlledChatPanel({
   // Load unread counts across key channels
   const loadUnreadSummary = useCallback(async () => {
     if (isPreview) return;
-    const keys = [
-      `cohort:${classId}`,
-      ...(selectedSubjectId ? [`subject:${selectedSubjectId}`] : []),
-      ...(!isStaff && selectedSubjectId && profile.seat
-        ? [`dm:${selectedSubjectId}:${profile.seat}`]
-        : []),
-    ];
-    if (keys.length === 0) return;
+    try {
+      const keys = [
+        ...(classId ? [`cohort:${classId}`] : []),
+        ...(selectedSubjectId ? [`subject:${selectedSubjectId}`] : []),
+        ...(!isStaff && selectedSubjectId && profile.seat
+          ? [`dm:${selectedSubjectId}:${profile.seat}`]
+          : []),
+      ];
+      if (keys.length === 0) return;
 
-    const { data: reads } = await supabase
-      .from('message_reads')
-      .select('channel_key, last_read_at')
-      .eq('user_key', userKey)
-      .in('channel_key', keys);
+      const { data: reads } = await supabase
+        .from('message_reads')
+        .select('channel_key, last_read_at')
+        .eq('user_key', userKey)
+        .in('channel_key', keys);
 
-    const readMap = new Map((reads || []).map((r: { channel_key: string; last_read_at: string }) => [r.channel_key, r.last_read_at]));
-    const nextUnread: Record<string, number> = {};
+      const readMap = new Map((reads || []).map((r: { channel_key: string; last_read_at: string }) => [r.channel_key, r.last_read_at]));
+      const nextUnread: Record<string, number> = {};
 
-    await Promise.all(
-      keys.map(async (k) => {
-        if (k === activeChannelKey) {
-          nextUnread[k] = 0;
-          return;
-        }
-        const since = readMap.get(k);
-        let q = supabase
-          .from('messages')
-          .select('id', { count: 'exact', head: true })
-          .eq('channel_key', k)
-          .is('deleted_at', null)
-          .eq('is_deleted', false);
-        if (since) q = q.gt('created_at', since);
-        const { count } = await q;
-        nextUnread[k] = count || 0;
-      })
-    );
-    setUnreadByChannel(nextUnread);
+      await Promise.all(
+        keys.map(async (k) => {
+          if (k === activeChannelKey) {
+            nextUnread[k] = 0;
+            return;
+          }
+          const since = readMap.get(k);
+          let q = supabase
+            .from('messages')
+            .select('id', { count: 'exact', head: true })
+            .eq('channel_key', k)
+            .is('deleted_at', null)
+            .eq('is_deleted', false);
+          if (since) q = q.gt('created_at', since);
+          const { count } = await q;
+          nextUnread[k] = count || 0;
+        })
+      );
+      setUnreadByChannel(nextUnread);
+    } catch {
+      // Ignore transient badge-summary errors
+    }
   }, [activeChannelKey, classId, isPreview, isStaff, profile.seat, selectedSubjectId, userKey]);
 
-  // Load last 40 messages + channel settings
+  // Load last 40 messages + channel settings (retries once after session refresh on transient 401)
   const loadChannel = useCallback(
     async (olderThanIso?: string) => {
-      if (!activeChannelKey) return;
+      if (!activeChannelKey) {
+        setMessages([]);
+        setHasMore(false);
+        setSettings(null);
+        setLoadError(null);
+        setLoading(false);
+        return;
+      }
       if (!olderThanIso) {
         setLoading(true);
         setLoadError(null);
       }
-      try {
+
+      const fetchOnce = async () => {
         let q = supabase
           .from('messages')
           .select('*')
@@ -266,12 +306,20 @@ export function ControlledChatPanel({
           q = q.lt('created_at', olderThanIso);
         }
 
-        const [msgRes, setRes] = await Promise.all([
+        return Promise.all([
           q,
           olderThanIso
-            ? Promise.resolve({ data: settings, error: null })
+            ? Promise.resolve({ data: settingsRef.current, error: null })
             : supabase.from('channel_settings').select('*').eq('channel_key', activeChannelKey).maybeSingle(),
         ]);
+      };
+
+      try {
+        let [msgRes, setRes] = await fetchOnce();
+        if (msgRes.error && /jwt|token|401|expired|unauthoriz/i.test(String(msgRes.error.message || ''))) {
+          await supabase.auth.refreshSession().catch(() => undefined);
+          [msgRes, setRes] = await fetchOnce();
+        }
 
         if (msgRes.error) throw msgRes.error;
         const rows = (msgRes.data || []) as MessageRow[];
@@ -293,14 +341,13 @@ export function ControlledChatPanel({
         setLoading(false);
       }
     },
-    [activeChannelKey, markChannelRead, settings]
+    [activeChannelKey, markChannelRead]
   );
 
   useEffect(() => {
     void loadChannel();
     void loadUnreadSummary();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeChannelKey]);
+  }, [loadChannel, loadUnreadSummary]);
 
   // Supabase Realtime for BOTH messages & channel_settings (re-subscribes on app resume!)
   useEffect(() => {
@@ -356,26 +403,43 @@ export function ControlledChatPanel({
     e.preventDefault();
     const text = draftBody.trim();
     if (!text || isPreview) return;
+    if (!activeChannelKey) {
+      toast.error(
+        channelType === 'private_teacher_student' && isStaff
+          ? 'اختر طالباً ومادة أولاً لبدء المحادثة الخاصة'
+          : 'اختر مادة صالحة أولاً'
+      );
+      return;
+    }
     if (!isStaff && text.length > 500) {
       toast.error('الحد الأقصى لرسالة الطالب 500 حرف');
       return;
     }
 
+    const rpcParams = {
+      p_channel_type: channelType,
+      p_channel_key: activeChannelKey,
+      p_class_id: channelType === 'admin_broadcast' ? 'all' : classId,
+      p_subject_id: channelType === 'cohort' || channelType === 'admin_broadcast' ? channelType : selectedSubjectId,
+      p_body: text,
+      p_recipient_seat:
+        channelType === 'private_teacher_student' ? (isStaff ? selectedStudentSeat : profile.seat || null) : null,
+      p_reply_to_id: replyTo?.id || null,
+      p_linked_lesson_no: initialQuestionDraft?.lessonNo || null,
+      p_linked_question_id: initialQuestionDraft?.questionId || null,
+      p_media_path: '',
+    };
+
     setSending(true);
     try {
-      const { data, error } = await supabase.rpc('send_chat_message', {
-        p_channel_type: channelType,
-        p_channel_key: activeChannelKey,
-        p_class_id: channelType === 'admin_broadcast' ? 'all' : classId,
-        p_subject_id: channelType === 'cohort' || channelType === 'admin_broadcast' ? channelType : selectedSubjectId,
-        p_body: text,
-        p_recipient_seat:
-          channelType === 'private_teacher_student' ? (isStaff ? selectedStudentSeat : profile.seat || null) : null,
-        p_reply_to_id: replyTo?.id || null,
-        p_linked_lesson_no: initialQuestionDraft?.lessonNo || null,
-        p_linked_question_id: initialQuestionDraft?.questionId || null,
-        p_media_path: '',
-      });
+      let { data, error } = await supabase.rpc('send_chat_message', rpcParams);
+
+      if (error && /jwt|token|401|expired|unauthoriz/i.test(String(error.message || ''))) {
+        await supabase.auth.refreshSession().catch(() => undefined);
+        const retry = await supabase.rpc('send_chat_message', rpcParams);
+        data = retry.data;
+        error = retry.error;
+      }
 
       if (error) {
         toast.error('تعذّر إرسال الرسالة: ' + error.message);
@@ -395,6 +459,8 @@ export function ControlledChatPanel({
       setReplyTo(null);
       onClearQuestionDraft?.();
       setTimeout(() => feedBottomRef.current?.scrollIntoView({ behavior: 'smooth' }), 60);
+    } catch {
+      toast.error('تعذّر الاتصال بالخادم — تحقق من الإنترنت ثم أعد الإرسال');
     } finally {
       setSending(false);
     }
@@ -402,105 +468,139 @@ export function ControlledChatPanel({
 
   // Staff moderation handlers
   const handleToggleLock = async (nextLocked: boolean, reason = '') => {
-    const res = await callStaffAction<{ settings: ChannelSettingsRow }>({
-      action: 'toggle_channel_lock',
-      channel_key: activeChannelKey,
-      is_locked: nextLocked,
-      locked_reason: reason,
-    });
-    if (!res.ok) {
-      toast.error(res.msg || 'تعذّر تحديث حالة القناة');
-      return;
+    try {
+      const res = await callStaffAction<{ settings: ChannelSettingsRow }>({
+        action: 'toggle_channel_lock',
+        channel_key: activeChannelKey,
+        is_locked: nextLocked,
+        locked_reason: reason,
+      });
+      if (!res.ok) {
+        toast.error(res.msg || 'تعذّر تحديث حالة القناة');
+        return;
+      }
+      setSettings(res.settings);
+      setLockModalOpen(false);
+      setLockReasonDraft('');
+      toast.success(nextLocked ? 'تم إغلاق الشات (وضع الإعلانات فقط)' : 'تم فتح الشات للطلاب');
+    } catch {
+      toast.error('تعذّر الاتصال بالخادم');
     }
-    setSettings(res.settings);
-    setLockModalOpen(false);
-    setLockReasonDraft('');
-    toast.success(nextLocked ? 'تم إغلاق الشات (وضع الإعلانات فقط)' : 'تم فتح الشات للطلاب');
   };
 
   const handleSlowModeChange = async (sec: number) => {
-    const res = await callStaffAction<{ settings: ChannelSettingsRow }>({
-      action: 'update_channel_settings',
-      channel_key: activeChannelKey,
-      slow_mode_sec: sec,
-    });
-    if (!res.ok) {
-      toast.error(res.msg || 'تعذّر ضبط وضع التهدئة');
-      return;
+    try {
+      const res = await callStaffAction<{ settings: ChannelSettingsRow }>({
+        action: 'update_channel_settings',
+        channel_key: activeChannelKey,
+        slow_mode_sec: sec,
+      });
+      if (!res.ok) {
+        toast.error(res.msg || 'تعذّر ضبط وضع التهدئة');
+        return;
+      }
+      setSettings(res.settings);
+      toast.success(sec === 0 ? 'تم إيقاف وضع التهدئة' : `تم تفعيل وضع التهدئة (${sec} ثانية)`);
+    } catch {
+      toast.error('تعذّر الاتصال بالخادم');
     }
-    setSettings(res.settings);
-    toast.success(sec === 0 ? 'تم إيقاف وضع التهدئة' : `تم تفعيل وضع التهدئة (${sec} ثانية)`);
   };
 
   const handleSaveQuickReplies = async (nextList: string[]) => {
-    const res = await callStaffAction<{ settings: ChannelSettingsRow }>({
-      action: 'update_channel_settings',
-      channel_key: activeChannelKey,
-      quick_replies_json: nextList,
-    });
-    if (!res.ok) {
-      toast.error(res.msg || 'تعذّر حفظ الردود السريعة');
-      return;
+    try {
+      const res = await callStaffAction<{ settings: ChannelSettingsRow }>({
+        action: 'update_channel_settings',
+        channel_key: activeChannelKey,
+        quick_replies_json: nextList,
+      });
+      if (!res.ok) {
+        toast.error(res.msg || 'تعذّر حفظ الردود السريعة');
+        return;
+      }
+      setSettings(res.settings);
+      toast.success('تم تحديث قائمة الردود السريعة');
+    } catch {
+      toast.error('تعذّر الاتصال بالخادم');
     }
-    setSettings(res.settings);
-    toast.success('تم تحديث قائمة الردود السريعة');
   };
 
   const handlePinToggle = async (m: MessageRow) => {
-    const res = await callStaffAction({
-      action: 'pin_message',
-      message_id: m.id,
-      is_pinned: !m.is_pinned,
-    });
-    if (res.ok) {
-      setMessages((prev) => prev.map((x) => (x.id === m.id ? { ...x, is_pinned: !m.is_pinned } : x)));
-      toast.success(m.is_pinned ? 'تم إلغاء التثبيت' : 'تم تثبيت الرسالة أعلى القناة');
+    try {
+      const res = await callStaffAction({
+        action: 'pin_message',
+        message_id: m.id,
+        is_pinned: !m.is_pinned,
+      });
+      if (res.ok) {
+        setMessages((prev) => prev.map((x) => (x.id === m.id ? { ...x, is_pinned: !m.is_pinned } : x)));
+        toast.success(m.is_pinned ? 'تم إلغاء التثبيت' : 'تم تثبيت الرسالة أعلى القناة');
+      } else {
+        toast.error(res.msg || 'تعذّر تحديث التثبيت');
+      }
+    } catch {
+      toast.error('تعذّر الاتصال بالخادم');
     }
   };
 
   const handleResolveToggle = async (m: MessageRow) => {
-    const res = await callStaffAction({
-      action: 'resolve_message',
-      message_id: m.id,
-      is_resolved: !m.is_resolved,
-    });
-    if (res.ok) {
-      setMessages((prev) =>
-        prev.map((x) => (x.id === m.id ? { ...x, is_resolved: !m.is_resolved, read_by_teacher: true } : x))
-      );
-      toast.success(!m.is_resolved ? 'تم تمييز السؤال كـ «تمت الإجابة ✅»' : 'تم إلغاء وسم الإجابة');
+    try {
+      const res = await callStaffAction({
+        action: 'resolve_message',
+        message_id: m.id,
+        is_resolved: !m.is_resolved,
+      });
+      if (res.ok) {
+        setMessages((prev) =>
+          prev.map((x) => (x.id === m.id ? { ...x, is_resolved: !m.is_resolved, read_by_teacher: true } : x))
+        );
+        toast.success(!m.is_resolved ? 'تم تمييز السؤال كـ «تمت الإجابة ✅»' : 'تم إلغاء وسم الإجابة');
+      } else {
+        toast.error(res.msg || 'تعذّر تحديث حالة السؤال');
+      }
+    } catch {
+      toast.error('تعذّر الاتصال بالخادم');
     }
   };
 
   const confirmDeleteMessage = async () => {
     if (!deleteTarget) return;
-    const res = await callStaffAction({ action: 'soft_delete_message', message_id: deleteTarget.id });
-    if (res.ok) {
-      setMessages((prev) => prev.filter((x) => x.id !== deleteTarget.id));
-      toast.success('تم حذف الرسالة بنجاح');
-    } else {
-      toast.error(res.msg || 'تعذّر الحذف');
+    try {
+      const res = await callStaffAction({ action: 'soft_delete_message', message_id: deleteTarget.id });
+      if (res.ok) {
+        setMessages((prev) => prev.filter((x) => x.id !== deleteTarget.id));
+        toast.success('تم حذف الرسالة بنجاح');
+      } else {
+        toast.error(res.msg || 'تعذّر الحذف');
+      }
+    } catch {
+      toast.error('تعذّر الاتصال بالخادم');
+    } finally {
+      setDeleteTarget(null);
     }
-    setDeleteTarget(null);
   };
 
   const confirmMuteStudent = async () => {
     if (!muteTarget) return;
-    const res = await callStaffAction({
-      action: 'mute_student_chat',
-      seat: muteTarget.seat,
-      hours: muteHours,
-    });
-    if (res.ok) {
-      toast.success(
-        muteHours === 0
-          ? `تم فك الكتم عن ${muteTarget.name}`
-          : `تم كتم ${muteTarget.name} عن الشات الجماعي لمدة ${muteHours} ساعة`
-      );
-    } else {
-      toast.error(res.msg || 'تعذّر تنفيذ الكتم');
+    try {
+      const res = await callStaffAction({
+        action: 'mute_student_chat',
+        seat: muteTarget.seat,
+        hours: muteHours,
+      });
+      if (res.ok) {
+        toast.success(
+          muteHours === 0
+            ? `تم فك الكتم عن ${muteTarget.name}`
+            : `تم كتم ${muteTarget.name} عن الشات الجماعي لمدة ${muteHours} ساعة`
+        );
+      } else {
+        toast.error(res.msg || 'تعذّر تنفيذ الكتم');
+      }
+    } catch {
+      toast.error('تعذّر الاتصال بالخادم');
+    } finally {
+      setMuteTarget(null);
     }
-    setMuteTarget(null);
   };
 
   const pinnedMessages = useMemo(() => messages.filter((m) => m.is_pinned || m.kind === 'pin'), [messages]);
@@ -596,13 +696,18 @@ export function ControlledChatPanel({
             <SelectNative
               aria-label="اختر الطالب"
               value={selectedStudentSeat}
+              disabled={students.length === 0}
               onChange={(e) => setSelectedStudentSeat(Number(e.target.value))}
             >
-              {students.map((st) => (
-                <option key={st.seat} value={st.seat}>
-                  #{st.seat} — {st.name}
-                </option>
-              ))}
+              {students.length === 0 ? (
+                <option value={0}>لا يوجد طلاب نشطون في هذه الفرقة</option>
+              ) : (
+                students.map((st) => (
+                  <option key={st.seat} value={st.seat}>
+                    #{st.seat} — {st.name}
+                  </option>
+                ))
+              )}
             </SelectNative>
           )}
         </div>
@@ -939,6 +1044,15 @@ export function ControlledChatPanel({
             <div className="flex items-center gap-2 rounded-xl bg-muted p-3 text-sm font-semibold text-muted-foreground">
               <Megaphone className="h-4 w-4 shrink-0" />
               <span>هذه القناة للقراءة واستقبال التعاميم الإدارية فقط.</span>
+            </div>
+          ) : !activeChannelKey ? (
+            <div className="flex items-center gap-2 rounded-xl bg-muted p-3 text-sm font-semibold text-muted-foreground">
+              <Users className="h-4 w-4 shrink-0" />
+              <span>
+                {isStaff && channelType === 'private_teacher_student'
+                  ? 'لا يوجد طلاب نشطون في هذه الفرقة حالياً لبدء محادثة خاصة.'
+                  : 'اختر مادة أولاً لتفعيل الكتابة في هذه القناة.'}
+              </span>
             </div>
           ) : (
             <>

@@ -23,7 +23,24 @@ export interface ClassRow {
   class_id: string;
   name: string;
   is_active: boolean;
+  allow_free_search?: boolean;
   sort_order: number;
+}
+
+export type CuratedBookTier = 'primary' | 'supplementary';
+
+export interface CuratedLibraryBookRow {
+  id: string;
+  turath_book_id: string;
+  title: string;
+  author: string;
+  class_id: string;
+  subject_id: string | null;
+  tier: CuratedBookTier;
+  director_note: string;
+  sort_order: number;
+  created_by: string;
+  created_at: string;
 }
 
 export interface MockBlueprintSection {
@@ -52,8 +69,6 @@ export interface SubjectRow {
   book_url: string;
   youtube_playlist_url?: string;
   notebooklm_url?: string;
-  interactive_pack_path?: string;
-  interactive_pack_version?: number;
   sort_order: number;
 }
 
