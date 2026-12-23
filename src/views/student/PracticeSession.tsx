@@ -189,31 +189,34 @@ export function PracticeSession({
 
   return (
     <div className="space-y-3 pb-32">
-      {/* Top Progress Bar */}
-      <div className="flex items-center gap-2.5">
-        <Button size="sm" variant="outline" onClick={onClose}>
-          <X className="h-4 w-4" />
-          <span>إنهاء</span>
-        </Button>
-        <div className="flex-1 space-y-1">
-          <div className="flex items-center justify-between text-[11px] font-semibold text-muted-foreground">
-            <span className="truncate">{title}</span>
-            <span className="tabular-nums">
-              {idx + 1} / {queue.length}
-            </span>
+      {/* Focus Mode Slim Top Progress Bar (TopAppBar & BottomNav hidden during practice) */}
+      <div className="sticky top-0 z-30 -mx-3.5 sm:-mx-5 bg-background/95 backdrop-blur-md px-3.5 sm:px-5 pt-2 pb-2.5 border-b border-border/70 safe-top">
+        <div className="flex items-center gap-2.5">
+          <Button size="sm" variant="outline" onClick={onClose}>
+            <X className="h-4 w-4" />
+            <span>إنهاء</span>
+          </Button>
+          <div className="flex-1 min-w-0 space-y-1">
+            <div className="flex items-center justify-between gap-2 text-xs font-bold text-muted-foreground">
+              <span className="truncate">{title}</span>
+              <span dir="ltr" className="shrink-0 tabular-nums">
+                {idx + 1} / {queue.length}
+              </span>
+            </div>
+            <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
+              <div className="h-full rounded-full bg-[var(--g)] transition-all duration-300" style={{ width: `${progressPct}%` }} />
+            </div>
           </div>
-          <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
-            <div className="h-full rounded-full bg-[var(--g)] transition-all duration-300" style={{ width: `${progressPct}%` }} />
-          </div>
+          <Button
+            size="icon"
+            variant={isBookmarked ? 'gold' : 'outline'}
+            onClick={() => onToggleBookmark(item)}
+            aria-label={isBookmarked ? 'إزالة من المفضلة' : 'حفظ في المفضلة'}
+            title={isBookmarked ? 'إزالة من المفضلة' : 'حفظ في المفضلة'}
+          >
+            {isBookmarked ? <BookmarkCheck className="h-4 w-4" /> : <Bookmark className="h-4 w-4" />}
+          </Button>
         </div>
-        <Button
-          size="icon"
-          variant={isBookmarked ? 'gold' : 'outline'}
-          onClick={() => onToggleBookmark(item)}
-          title={isBookmarked ? 'إزالة من المفضلة' : 'حفظ في المفضلة'}
-        >
-          {isBookmarked ? <BookmarkCheck className="h-4 w-4" /> : <Bookmark className="h-4 w-4" />}
-        </Button>
       </div>
 
       {/* Question Card */}
@@ -223,11 +226,6 @@ export function PracticeSession({
             <Badge>{QUESTION_TYPE_AR[item.type]}</Badge>
             <Badge variant="muted">الدرس {item.lesson_no}</Badge>
             {item.is_trap && <Badge variant="gold">فخ متكرر</Badge>}
-            {(item.source_codes || []).map((code) => (
-              <Badge key={code} variant={/^[FY]/.test(code) ? 'danger' : 'muted'}>
-                {code}
-              </Badge>
-            ))}
           </div>
 
           <h2 className="font-heading text-lg font-bold arabic-reading text-foreground">{item.question}</h2>

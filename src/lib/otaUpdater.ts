@@ -8,7 +8,7 @@ export const OTA_VERSION_URL =
 export const DEFAULT_APK_RELEASE_URL =
   'https://github.com/IbnMasoudAcademy/IbnMasoud02/releases/download/latest/ibn-masoud-academy.apk';
 
-export const OTA_CHECK_THROTTLE_MS = 30 * 60 * 1000; // 30 minutes
+export const OTA_CHECK_THROTTLE_MS = 10 * 60 * 1000; // 10 minutes
 export const OTA_FETCH_TIMEOUT_MS = 8_000; // 8 seconds
 
 const LAST_CHECK_STORAGE_KEY = 'ims_v4_ota_last_check_at';
@@ -497,7 +497,7 @@ async function runOtaCheck(force = false): Promise<OtaCheckResult> {
 
 /**
  * Checks the self-hosted GitHub Pages OTA endpoint and silently downloads any newer bundle.
- * No-op on Web/PWA; deduplicates concurrent calls; throttled to max once every 30 minutes.
+ * No-op on Web/PWA; deduplicates concurrent calls; throttled to max once every 10 minutes.
  */
 export function checkForOtaUpdate(options?: { force?: boolean }): Promise<OtaCheckResult> {
   if (!Capacitor.isNativePlatform()) {

@@ -22,7 +22,8 @@ import {
   Youtube,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { callStaffAction } from '@/lib/supabase';
+import { callStaffAction, supabase } from '@/lib/supabase';
+import { MAX_INTERACTIVE_PACK_BYTES, validateInteractivePack } from '@/lib/interactiveLessons';
 import {
   fetchQuestionTextsByIds,
   fetchStaffExamPool,
@@ -83,8 +84,8 @@ export function BankAndExamsPanel({
   const [editingLesson, setEditingLesson] = useState<LessonRow | null>(null);
   const [lesUnlockAt, setLesUnlockAt] = useState('');
   const [lesWeekStart, setLesWeekStart] = useState('');
-  const [lesAudio, setLesAudio] = useState('');
   const [lesPdf, setLesPdf] = useState('');
+  const [uploadingPack, setUploadingPack] = useState(false);
 
   // Bulk lesson lock/unlock confirmation state
   const [bulkLessonConfirm, setBulkLessonConfirm] = useState<{
@@ -298,16 +299,73 @@ export function BankAndExamsPanel({
       is_unlocked: editingLesson.is_unlocked,
       unlock_at: lesUnlockAt ? new Date(lesUnlockAt).toISOString() : null,
       assigned_week_start: lesWeekStart || null,
-      audio_url: lesAudio.trim(),
       pdf_url: lesPdf.trim(),
     });
     if (!res.ok) {
       toast.error(res.msg || 'تعذّر الحفظ');
       return;
     }
-    toast.success('تم تحديث جدول وروابط الدرس');
+    toast.success('تم تحديث إعدادات الدرس');
     setEditingLesson(null);
     onRefresh();
+  };
+
+  const handleUploadInteractivePack = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (!file.name.toLowerCase().endsWith('.json')) {
+      toast.error('يرجى اختيار ملف JSON صحيح');
+      return;
+    }
+    if (file.size > MAX_INTERACTIVE_PACK_BYTES) {
+      toast.error('حجم الحزمة يتجاوز الحد المسموح (5 ميجابايت)');
+      return;
+    }
+    setUploadingPack(true);
+    try {
+      const rawText = await file.text();
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(rawText);
+      } catch {
+        toast.error('ملف JSON غير صالح الصياغة');
+        return;
+      }
+      const validated = validateInteractivePack(parsed);
+      if (!validated.ok) {
+        toast.error(validated.msg);
+        return;
+      }
+      if (validated.pack.subjectId !== subject.subject_id) {
+        toast.error(`هذه الحزمة مخصصة لمادة أخرى (${validated.pack.subjectId})`);
+        return;
+      }
+      const packPath = `${subject.subject_id}/pack.json`;
+      const blob = new Blob([JSON.stringify(validated.pack)], { type: 'application/json' });
+      const { error: upErr } = await supabase.storage
+        .from('course-assets')
+        .upload(packPath, blob, { upsert: true, contentType: 'application/json' });
+      if (upErr) {
+        toast.error('تعذّر رفع الحزمة إلى المخزن');
+        return;
+      }
+      const res = await callStaffAction<{ interactive_pack_version?: number }>({
+        action: 'save_interactive_pack',
+        subject_id: subject.subject_id,
+        pack_path: packPath,
+      });
+      if (!res.ok) {
+        toast.error(res.msg || 'تعذّر تسجيل الحزمة في المادة');
+        return;
+      }
+      toast.success(
+        `تم رفع الحزمة التفاعلية بنجاح (v${res.interactive_pack_version ?? 1} • ${validated.pack.units.length} وحدة)`
+      );
+      onRefresh();
+    } finally {
+      setUploadingPack(false);
+    }
   };
 
   const handleToggleNextPrep = async (les: LessonRow) => {
@@ -620,6 +678,34 @@ export function BankAndExamsPanel({
             </CardContent>
           </Card>
 
+          {/* Compact Interactive Book JSON Pack Upload Row */}
+          <Card className="border-border bg-card">
+            <CardContent className="p-3 flex flex-wrap items-center justify-between gap-2.5">
+              <div className="flex flex-wrap items-center gap-2 text-xs">
+                <BookOpen className="h-4 w-4 text-[var(--g)]" />
+                <span className="font-heading font-bold text-foreground">حزمة الكتاب التفاعلي (JSON)</span>
+                {subject.interactive_pack_path ? (
+                  <Badge variant="success" dir="ltr">
+                    v{subject.interactive_pack_version || 1}
+                  </Badge>
+                ) : (
+                  <Badge variant="muted">غير مرفوعة</Badge>
+                )}
+              </div>
+              <label className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-border bg-muted/40 px-3 py-1.5 text-xs font-bold text-foreground hover:border-[var(--g)] cursor-pointer">
+                {uploadingPack ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <FileUp className="h-3.5 w-3.5 text-[var(--g)]" />}
+                <span>{uploadingPack ? 'جارٍ الرفع...' : 'رفع ملف JSON'}</span>
+                <input
+                  type="file"
+                  accept=".json,application/json"
+                  className="hidden"
+                  disabled={uploadingPack}
+                  onChange={(e) => void handleUploadInteractivePack(e)}
+                />
+              </label>
+            </CardContent>
+          </Card>
+
           {/* Compact Bulk Lesson Lock / Unlock Control Bar */}
           {lessons.length > 0 && (
             <Card className="border-border bg-card">
@@ -763,7 +849,6 @@ export function BankAndExamsPanel({
                             <span>مجدول: {formatArDate(les.unlock_at)}</span>
                           </Badge>
                         )}
-                        {les.audio_url && <Badge variant="default">صوتية</Badge>}
                         {les.pdf_url && <Badge variant="default">ملزمة PDF</Badge>}
                       </div>
                       <div className="font-heading text-xs font-bold leading-snug">{les.name}</div>
@@ -793,7 +878,6 @@ export function BankAndExamsPanel({
                           setEditingLesson(les);
                           setLesUnlockAt(les.unlock_at ? les.unlock_at.slice(0, 16) : '');
                           setLesWeekStart(les.assigned_week_start || '');
-                          setLesAudio(les.audio_url || '');
                           setLesPdf(les.pdf_url || '');
                         }}
                       >
@@ -1126,10 +1210,6 @@ export function BankAndExamsPanel({
                 value={lesWeekStart}
                 onChange={(e) => setLesWeekStart(e.target.value)}
               />
-            </div>
-            <div className="space-y-1">
-              <label className="text-xs font-semibold">رابط صوتية الدرس (MP3 / Drive مباشر)</label>
-              <Input value={lesAudio} onChange={(e) => setLesAudio(e.target.value)} placeholder="https://..." />
             </div>
             <div className="space-y-1">
               <label className="text-xs font-semibold">رابط ملزمة الدرس (PDF)</label>

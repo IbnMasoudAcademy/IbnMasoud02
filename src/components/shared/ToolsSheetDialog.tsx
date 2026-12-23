@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import {
   Award,
   Bell,
@@ -8,23 +9,29 @@ import {
   FileText,
   GitFork,
   HeartHandshake,
+  LogOut,
+  Moon,
   Settings,
   Sparkles,
+  Sun,
   Youtube,
 } from 'lucide-react';
 import { Capacitor } from '@capacitor/core';
 import { toast } from 'sonner';
 import type { SubjectRow } from '@/lib/types';
+import type { ThemeMode } from '@/lib/theme';
 import { openExternalUrl } from '@/lib/nativeLinks';
 import { buildDirectRegistrationUrl } from '@/lib/whatsapp';
 import { copyToClipboard } from '@/lib/clipboard';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
-import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 
 export interface ToolsSheetDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   roleKind: 'student' | 'staff';
+  theme?: ThemeMode;
+  onToggleTheme?: () => void;
   activeSubject?: SubjectRow | null;
   activeClassId?: string;
   activeClassName?: string;
@@ -39,12 +46,15 @@ export interface ToolsSheetDialogProps {
   onOpenPreviewStudent?: () => void;
   onOpenRemindBrothers?: () => void;
   onOpenSettings?: () => void;
+  onLogout?: () => void;
 }
 
 export function ToolsSheetDialog({
   open,
   onOpenChange,
   roleKind,
+  theme = 'light',
+  onToggleTheme,
   activeSubject,
   activeClassId,
   activeClassName,
@@ -59,270 +69,263 @@ export function ToolsSheetDialog({
   onOpenPreviewStudent,
   onOpenRemindBrothers,
   onOpenSettings,
+  onLogout,
 }: ToolsSheetDialogProps) {
+  const [logoutConfirm, setLogoutConfirm] = useState(false);
+
   const closeAnd = (fn?: () => void) => {
+    setLogoutConfirm(false);
     onOpenChange(false);
     fn?.();
   };
 
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent
-        sheet
-        title="أدوات ومصادر مساعدة"
-        description={
-          activeSubject
-            ? `مصادر «${activeSubject.name}» والروابط الإضافية في مكان واحد مرتّب`
-            : 'الروابط الإضافية والأدوات المساعدة في مكان واحد مرتّب'
-        }
-      >
-        <div className="space-y-4">
-          {/* 1) Subject External Resource Links (YouTube + Book PDF + NotebookLM) */}
-          {activeSubject && (
-            <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <h3 className="font-heading text-xs font-bold text-muted-foreground">
-                  مصادر المادة ({activeSubject.short_name || activeSubject.name})
-                </h3>
-                <Badge variant="muted">روابط مساعدة</Badge>
-              </div>
+  const hasResources = Boolean(
+    activeSubject &&
+      (activeSubject.youtube_playlist_url || activeSubject.book_url || activeSubject.notebooklm_url)
+  );
 
-              <div className="space-y-2">
-                {/* YouTube Playlist */}
-                {activeSubject.youtube_playlist_url ? (
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(v) => {
+        if (!v) setLogoutConfirm(false);
+        onOpenChange(v);
+      }}
+    >
+      <DialogContent sheet title="أدوات">
+        <div className="space-y-3">
+          {/* Primary Compact Controls: Quick Theme Toggle + Settings */}
+          <div className="divide-y divide-border/80 rounded-2xl border border-border bg-card px-3">
+            {onToggleTheme && (
+              <button
+                type="button"
+                onClick={onToggleTheme}
+                className="flex min-h-[48px] w-full items-center justify-between gap-2 text-right text-sm font-bold text-foreground cursor-pointer"
+              >
+                <span className="inline-flex items-center gap-2.5">
+                  {theme === 'dark' ? (
+                    <Sun className="h-4.5 w-4.5 text-[var(--gold)]" />
+                  ) : (
+                    <Moon className="h-4.5 w-4.5 text-[var(--g)]" />
+                  )}
+                  <span>{theme === 'dark' ? 'الوضع النهاري' : 'الوضع الليلي'}</span>
+                </span>
+              </button>
+            )}
+
+            {onOpenSettings && (
+              <button
+                type="button"
+                onClick={() => closeAnd(onOpenSettings)}
+                className="flex min-h-[48px] w-full items-center justify-between gap-2 text-right text-sm font-bold text-foreground cursor-pointer"
+              >
+                <span className="inline-flex items-center gap-2.5">
+                  <Settings className="h-4.5 w-4.5 text-[var(--g)]" />
+                  <span>الإعدادات</span>
+                </span>
+              </button>
+            )}
+          </div>
+
+          {/* Subject Resources (Compact Rows) */}
+          {activeSubject && hasResources && (
+            <div className="space-y-1.5">
+              <div className="px-1 text-xs font-bold text-muted-foreground">
+                مصادر {activeSubject.short_name || activeSubject.name}
+              </div>
+              <div className="divide-y divide-border/80 rounded-2xl border border-border bg-card px-3">
+                {activeSubject.youtube_playlist_url && (
                   <button
                     type="button"
                     onClick={() => {
                       onOpenChange(false);
                       void openExternalUrl(activeSubject.youtube_playlist_url);
                     }}
-                    className="flex min-h-[54px] w-full items-center justify-between gap-2.5 rounded-2xl border border-red-500/30 bg-red-500/8 p-3 text-right hover:bg-red-500/14 transition-colors cursor-pointer"
+                    className="flex min-h-[48px] w-full items-center justify-between gap-2 text-right text-sm font-semibold text-foreground cursor-pointer"
                   >
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-red-600 text-white">
-                        <Youtube className="h-5 w-5" />
-                      </span>
-                      <div className="min-w-0">
-                        <div className="font-heading text-xs font-bold text-foreground">شرح الكتاب (YouTube)</div>
-                        <div className="text-[11px] text-muted-foreground truncate">فتح قائمة الدروس المرئية</div>
-                      </div>
-                    </div>
-                    <ExternalLink className="h-4 w-4 shrink-0 text-red-600" />
-                  </button>
-                ) : (
-                  <div className="flex items-center gap-2.5 rounded-2xl border border-dashed border-border bg-muted/40 p-3 opacity-75">
-                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-muted text-muted-foreground">
-                      <Youtube className="h-5 w-5" />
+                    <span className="inline-flex items-center gap-2.5">
+                      <Youtube className="h-4.5 w-4.5 text-red-600" />
+                      <span>شروحات يوتيوب</span>
                     </span>
-                    <div className="min-w-0">
-                      <div className="font-heading text-xs font-bold text-foreground">شرح الكتاب (YouTube)</div>
-                      <div className="text-[11px] text-muted-foreground">سيُضاف قريباً</div>
-                    </div>
-                  </div>
+                    <ExternalLink className="h-4 w-4 text-muted-foreground" />
+                  </button>
                 )}
 
-                {/* Book PDF */}
-                {activeSubject.book_url ? (
+                {activeSubject.book_url && (
                   <button
                     type="button"
                     onClick={() => {
                       onOpenChange(false);
                       void openExternalUrl(activeSubject.book_url);
                     }}
-                    className="flex min-h-[54px] w-full items-center justify-between gap-2.5 rounded-2xl border border-[var(--g)]/35 bg-[var(--g)]/10 p-3 text-right hover:bg-[var(--g)]/16 transition-colors cursor-pointer"
+                    className="flex min-h-[48px] w-full items-center justify-between gap-2 text-right text-sm font-semibold text-foreground cursor-pointer"
                   >
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--g)] text-[var(--onG)]">
-                        <FileText className="h-5 w-5" />
-                      </span>
-                      <div className="min-w-0">
-                        <div className="font-heading text-xs font-bold text-foreground">الكتاب المقرر (PDF)</div>
-                        <div className="text-[11px] text-muted-foreground truncate">قراءة وتحميل المقرر</div>
-                      </div>
-                    </div>
-                    <ExternalLink className="h-4 w-4 shrink-0 text-[var(--g)]" />
-                  </button>
-                ) : (
-                  <div className="flex items-center gap-2.5 rounded-2xl border border-dashed border-border bg-muted/40 p-3 opacity-75">
-                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-muted text-muted-foreground">
-                      <FileText className="h-5 w-5" />
+                    <span className="inline-flex items-center gap-2.5">
+                      <FileText className="h-4.5 w-4.5 text-[var(--g)]" />
+                      <span>الكتاب المقرر</span>
                     </span>
-                    <div className="min-w-0">
-                      <div className="font-heading text-xs font-bold text-foreground">الكتاب المقرر (PDF)</div>
-                      <div className="text-[11px] text-muted-foreground">سيُضاف قريباً</div>
-                    </div>
-                  </div>
+                    <ExternalLink className="h-4 w-4 text-muted-foreground" />
+                  </button>
                 )}
 
-                {/* NotebookLM */}
-                {activeSubject.notebooklm_url ? (
+                {activeSubject.notebooklm_url && (
                   <button
                     type="button"
                     onClick={() => {
                       onOpenChange(false);
                       void openExternalUrl(activeSubject.notebooklm_url);
                     }}
-                    className="flex min-h-[54px] w-full items-center justify-between gap-2.5 rounded-2xl border border-[var(--gold)]/45 bg-[var(--partbg)]/60 p-3 text-right hover:bg-[var(--partbg)] transition-colors cursor-pointer"
+                    className="flex min-h-[48px] w-full items-center justify-between gap-2 text-right text-sm font-semibold text-foreground cursor-pointer"
                   >
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--gold)] text-[#1D1500]">
-                        <Sparkles className="h-5 w-5" />
-                      </span>
-                      <div className="min-w-0">
-                        <div className="font-heading text-xs font-bold text-foreground">مساعد NotebookLM الذكي</div>
-                        <div className="text-[11px] text-muted-foreground truncate">مناقشة الكتاب والملخصات الذكية</div>
-                      </div>
-                    </div>
-                    <ExternalLink className="h-4 w-4 shrink-0 text-[var(--part)]" />
-                  </button>
-                ) : (
-                  <div className="flex items-center gap-2.5 rounded-2xl border border-dashed border-border bg-muted/40 p-3 opacity-75">
-                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-muted text-muted-foreground">
-                      <Sparkles className="h-5 w-5" />
+                    <span className="inline-flex items-center gap-2.5">
+                      <Sparkles className="h-4.5 w-4.5 text-[var(--gold)]" />
+                      <span>مساعد NotebookLM</span>
                     </span>
-                    <div className="min-w-0">
-                      <div className="font-heading text-xs font-bold text-foreground">مساعد NotebookLM الذكي</div>
-                      <div className="text-[11px] text-muted-foreground">سيُضاف قريباً</div>
-                    </div>
-                  </div>
+                    <ExternalLink className="h-4 w-4 text-muted-foreground" />
+                  </button>
                 )}
               </div>
             </div>
           )}
 
-          {/* 2) Quick Role Tools */}
-          <div className="space-y-2 border-t border-border pt-3">
-            <h3 className="font-heading text-xs font-bold text-muted-foreground">أدوات سريعة</h3>
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-              {roleKind === 'student' && onOpenMindMaps && (
-                <button
-                  type="button"
-                  onClick={() => closeAnd(onOpenMindMaps)}
-                  className="flex min-h-[52px] items-center gap-2.5 rounded-xl border border-border bg-card px-3 py-2.5 text-right hover:border-[var(--g)] transition-colors cursor-pointer"
-                >
-                  <GitFork className="h-4.5 w-4.5 shrink-0 text-[var(--g)]" />
-                  <div className="min-w-0">
-                    <div className="font-heading text-xs font-bold">المشجّرات الذهنية</div>
-                    <div className="text-[11px] text-muted-foreground">{mindMapsCount} مشجّرة تفاعلية</div>
-                  </div>
-                </button>
-              )}
+          {/* Role Shortcuts (Compact Rows) */}
+          <div className="divide-y divide-border/80 rounded-2xl border border-border bg-card px-3">
+            {roleKind === 'student' && onOpenMindMaps && (
+              <button
+                type="button"
+                onClick={() => closeAnd(onOpenMindMaps)}
+                className="flex min-h-[48px] w-full items-center justify-between gap-2 text-right text-sm font-semibold text-foreground cursor-pointer"
+              >
+                <span className="inline-flex items-center gap-2.5">
+                  <GitFork className="h-4.5 w-4.5 text-[var(--g)]" />
+                  <span>المشجّرات الذهنية</span>
+                </span>
+                <span className="text-xs text-muted-foreground tabular-nums">{mindMapsCount}</span>
+              </button>
+            )}
 
-              {roleKind === 'student' && onOpenRecords && (
-                <button
-                  type="button"
-                  onClick={() => closeAnd(onOpenRecords)}
-                  className="flex min-h-[52px] items-center gap-2.5 rounded-xl border border-border bg-card px-3 py-2.5 text-right hover:border-[var(--gold)] transition-colors cursor-pointer"
-                >
-                  <Award className="h-4.5 w-4.5 shrink-0 text-[var(--gold)]" />
-                  <div className="min-w-0">
-                    <div className="font-heading text-xs font-bold">سجل الحضور والشهادة</div>
-                    <div className="text-[11px] text-muted-foreground">الحضور والدرجات وPDF</div>
-                  </div>
-                </button>
-              )}
+            {roleKind === 'student' && onOpenRecords && (
+              <button
+                type="button"
+                onClick={() => closeAnd(onOpenRecords)}
+                className="flex min-h-[48px] w-full items-center justify-between gap-2 text-right text-sm font-semibold text-foreground cursor-pointer"
+              >
+                <span className="inline-flex items-center gap-2.5">
+                  <Award className="h-4.5 w-4.5 text-[var(--gold)]" />
+                  <span>سجلي وشهادتي</span>
+                </span>
+              </button>
+            )}
 
-              {roleKind === 'student' && isCoordinator && !isPreview && onOpenCoordinator && (
-                <button
-                  type="button"
-                  onClick={() => closeAnd(onOpenCoordinator)}
-                  className="flex min-h-[52px] items-center gap-2.5 rounded-xl border border-[var(--gold)]/50 bg-[var(--partbg)]/45 px-3 py-2.5 text-right hover:bg-[var(--partbg)] transition-colors cursor-pointer"
-                >
-                  <HeartHandshake className="h-4.5 w-4.5 shrink-0 text-[var(--part)]" />
-                  <div className="min-w-0">
-                    <div className="font-heading text-xs font-bold">مهام منسّق الفرقة</div>
-                    <div className="text-[11px] text-muted-foreground">متابعة التذكير الأسبوعي</div>
-                  </div>
-                </button>
-              )}
+            {roleKind === 'student' && isCoordinator && !isPreview && onOpenCoordinator && (
+              <button
+                type="button"
+                onClick={() => closeAnd(onOpenCoordinator)}
+                className="flex min-h-[48px] w-full items-center justify-between gap-2 text-right text-sm font-semibold text-foreground cursor-pointer"
+              >
+                <span className="inline-flex items-center gap-2.5">
+                  <HeartHandshake className="h-4.5 w-4.5 text-[var(--part)]" />
+                  <span>مهام المنسّق</span>
+                </span>
+              </button>
+            )}
 
-              {roleKind === 'student' && Capacitor.isNativePlatform() && !isPreview && onToggleDailyReminder && (
-                <button
-                  type="button"
-                  onClick={() => onToggleDailyReminder()}
-                  className="flex min-h-[52px] items-center gap-2.5 rounded-xl border border-border bg-card px-3 py-2.5 text-right hover:border-[var(--g)] transition-colors cursor-pointer"
-                >
+            {roleKind === 'student' && Capacitor.isNativePlatform() && !isPreview && onToggleDailyReminder && (
+              <button
+                type="button"
+                onClick={() => onToggleDailyReminder()}
+                className="flex min-h-[48px] w-full items-center justify-between gap-2 text-right text-sm font-semibold text-foreground cursor-pointer"
+              >
+                <span className="inline-flex items-center gap-2.5">
                   {dailyReminderOn ? (
-                    <BellRing className="h-4.5 w-4.5 shrink-0 text-[var(--gold)]" />
+                    <BellRing className="h-4.5 w-4.5 text-[var(--gold)]" />
                   ) : (
-                    <Bell className="h-4.5 w-4.5 shrink-0 text-muted-foreground" />
+                    <Bell className="h-4.5 w-4.5 text-muted-foreground" />
                   )}
-                  <div className="min-w-0">
-                    <div className="font-heading text-xs font-bold">
-                      {dailyReminderOn ? 'التذكير اليومي مفعّل' : 'تفعيل التذكير اليومي'}
-                    </div>
-                    <div className="text-[11px] text-muted-foreground">تنبيه محلي للمراجعة اليومية</div>
-                  </div>
-                </button>
-              )}
+                  <span>تذكير المراجعة اليومي</span>
+                </span>
+                <span className="text-xs font-bold text-[var(--g)]">{dailyReminderOn ? 'مفعّل' : 'متوقف'}</span>
+              </button>
+            )}
 
-              {roleKind === 'staff' && onOpenPreviewStudent && (
+            {roleKind === 'staff' && onOpenPreviewStudent && (
+              <button
+                type="button"
+                onClick={() => closeAnd(onOpenPreviewStudent)}
+                className="flex min-h-[48px] w-full items-center justify-between gap-2 text-right text-sm font-semibold text-foreground cursor-pointer"
+              >
+                <span className="inline-flex items-center gap-2.5">
+                  <Eye className="h-4.5 w-4.5 text-[var(--part)]" />
+                  <span>معاينة كطالب</span>
+                </span>
+              </button>
+            )}
+
+            {roleKind === 'staff' && onOpenRemindBrothers && (
+              <button
+                type="button"
+                onClick={() => closeAnd(onOpenRemindBrothers)}
+                className="flex min-h-[48px] w-full items-center justify-between gap-2 text-right text-sm font-semibold text-foreground cursor-pointer"
+              >
+                <span className="inline-flex items-center gap-2.5">
+                  <HeartHandshake className="h-4.5 w-4.5 text-[var(--g)]" />
+                  <span>تذكير الإخوة</span>
+                </span>
+              </button>
+            )}
+
+            {roleKind === 'staff' && activeClassId && (
+              <button
+                type="button"
+                onClick={async () => {
+                  const url = buildDirectRegistrationUrl(activeClassId);
+                  const ok = await copyToClipboard(url);
+                  if (ok) {
+                    toast.success(`تم نسخ رابط التسجيل (${activeClassName || activeClassId})`);
+                  } else {
+                    toast.error('تعذّر النسخ');
+                  }
+                }}
+                className="flex min-h-[48px] w-full items-center justify-between gap-2 text-right text-sm font-semibold text-foreground cursor-pointer"
+              >
+                <span className="inline-flex items-center gap-2.5">
+                  <Copy className="h-4.5 w-4.5 text-[var(--g)]" />
+                  <span>نسخ رابط التسجيل</span>
+                </span>
+              </button>
+            )}
+          </div>
+
+          {/* Logout Row (Moved cleanly from TopAppBar) */}
+          {onLogout && (
+            <div className="rounded-2xl border border-border bg-card px-3 py-1">
+              {logoutConfirm ? (
+                <div className="grid grid-cols-2 gap-2 py-2">
+                  <Button type="button" size="sm" variant="outline" onClick={() => setLogoutConfirm(false)}>
+                    إلغاء
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="destructive"
+                    onClick={() => closeAnd(onLogout)}
+                  >
+                    <LogOut className="h-4 w-4" />
+                    <span>تأكيد الخروج</span>
+                  </Button>
+                </div>
+              ) : (
                 <button
                   type="button"
-                  onClick={() => closeAnd(onOpenPreviewStudent)}
-                  className="flex min-h-[52px] items-center gap-2.5 rounded-xl border border-[var(--gold)]/50 bg-[var(--partbg)]/45 px-3 py-2.5 text-right hover:bg-[var(--partbg)] transition-colors cursor-pointer"
+                  onClick={() => setLogoutConfirm(true)}
+                  className="flex min-h-[46px] w-full items-center gap-2.5 text-right text-sm font-bold text-[var(--no)] cursor-pointer"
                 >
-                  <Eye className="h-4.5 w-4.5 shrink-0 text-[var(--part)]" />
-                  <div className="min-w-0">
-                    <div className="font-heading text-xs font-bold">تجربة المنصة كطالب</div>
-                    <div className="text-[11px] text-muted-foreground">معاينة معزولة تماماً</div>
-                  </div>
-                </button>
-              )}
-
-              {roleKind === 'staff' && onOpenRemindBrothers && (
-                <button
-                  type="button"
-                  onClick={() => closeAnd(onOpenRemindBrothers)}
-                  className="flex min-h-[52px] items-center gap-2.5 rounded-xl border border-border bg-card px-3 py-2.5 text-right hover:border-[var(--g)] transition-colors cursor-pointer"
-                >
-                  <HeartHandshake className="h-4.5 w-4.5 shrink-0 text-[var(--g)]" />
-                  <div className="min-w-0">
-                    <div className="font-heading text-xs font-bold">تذكير الإخوة</div>
-                    <div className="text-[11px] text-muted-foreground">لوحة تذكير طلاب الفرقة</div>
-                  </div>
-                </button>
-              )}
-
-              {roleKind === 'staff' && activeClassId && (
-                <button
-                  type="button"
-                  onClick={async () => {
-                    const url = buildDirectRegistrationUrl(activeClassId);
-                    const ok = await copyToClipboard(url);
-                    if (ok) {
-                      toast.success(`تم نسخ رابط التسجيل المباشر (${activeClassName || activeClassId})`);
-                    } else {
-                      toast.error('تعذّر النسخ تلقائياً');
-                    }
-                  }}
-                  className="flex min-h-[52px] items-center gap-2.5 rounded-xl border border-border bg-card px-3 py-2.5 text-right hover:border-[var(--g)] transition-colors cursor-pointer"
-                >
-                  <Copy className="h-4.5 w-4.5 shrink-0 text-[var(--g)]" />
-                  <div className="min-w-0">
-                    <div className="font-heading text-xs font-bold">نسخ رابط التسجيل المباشر</div>
-                    <div className="text-[11px] text-muted-foreground truncate">
-                      {activeClassName || activeClassId}
-                    </div>
-                  </div>
-                </button>
-              )}
-
-              {onOpenSettings && (
-                <button
-                  type="button"
-                  onClick={() => closeAnd(onOpenSettings)}
-                  className="flex min-h-[52px] items-center gap-2.5 rounded-xl border border-border bg-card px-3 py-2.5 text-right hover:border-[var(--g)] transition-colors cursor-pointer"
-                >
-                  <Settings className="h-4.5 w-4.5 shrink-0 text-[var(--g)]" />
-                  <div className="min-w-0">
-                    <div className="font-heading text-xs font-bold">الإعدادات والمظهر</div>
-                    <div className="text-[11px] text-muted-foreground">الثيمات والخطوط وتغيير الرقم السري</div>
-                  </div>
+                  <LogOut className="h-4.5 w-4.5" />
+                  <span>تسجيل الخروج</span>
                 </button>
               )}
             </div>
-          </div>
+          )}
         </div>
       </DialogContent>
     </Dialog>

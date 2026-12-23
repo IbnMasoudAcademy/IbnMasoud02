@@ -1,29 +1,28 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Award,
+  BarChart3,
   Bell,
   BookOpen,
   Bookmark,
   Brain,
   Calendar,
-  CalendarCheck2,
+  Check,
   CheckCircle2,
+  ChevronDown,
+  ChevronLeft,
+  ChevronUp,
   ClipboardCheck,
   FileText,
   Flame,
   GitFork,
-  HeartHandshake,
-  History,
   Home,
   Lock,
   MessageSquare,
   NotebookPen,
   Play,
-  Send,
-  ShieldAlert,
   Sparkles,
   Star,
-  Trophy,
 } from 'lucide-react';
 import { Capacitor } from '@capacitor/core';
 import { toast } from 'sonner';
@@ -45,6 +44,19 @@ import {
   type LastStudyLocation,
 } from '@/lib/offlineSession';
 import { useAppResume } from '@/lib/useAppResume';
+import {
+  fetchInteractivePack,
+  filterInteractiveUnitsByUnlockedLessons,
+  getLessonCompletedSteps,
+  markLessonStepDone,
+  type InteractiveLessonPack,
+  type LessonStepKey,
+} from '@/lib/interactiveLessons';
+import {
+  computeStreakWithGrace,
+  DEFAULT_DAILY_GOAL,
+  getLessonMasteryLevel,
+} from '@/lib/studyGoals';
 import type {
   AttendanceRecordRow,
   AttendanceSessionRow,
@@ -68,7 +80,6 @@ import {
   buildMockExamQuestions,
   computeBadges,
   computeNextSrs,
-  computeStreak,
   questionFreq,
   wpick,
 } from '@/lib/scoring';
@@ -96,22 +107,22 @@ import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { Textarea } from '@/components/ui/input';
 import { PageSkeleton } from '@/components/ui/skeleton';
-import { NumberTicker } from '@/components/magicui/NumberTicker';
-import { BorderBeam } from '@/components/magicui/BorderBeam';
 import { BlurFade } from '@/components/magicui/BlurFade';
 import { TopAppBar } from '@/components/shared/TopAppBar';
 import { ToolsSheetDialog } from '@/components/shared/ToolsSheetDialog';
 import { GlobalBannerBar } from '@/components/shared/GlobalBannerBar';
 import { NotificationsSheet } from '@/components/shared/NotificationsSheet';
-import { AudioPlayer } from '@/components/shared/AudioPlayer';
 import { DiagramImage } from '@/components/shared/DiagramImage';
 import { MindMapViewer } from '@/components/shared/MindMapViewer';
 import { PracticeSession } from './student/PracticeSession';
 import { TimedExamRunner } from './student/TimedExamRunner';
 import { StudentRecordsView } from './student/StudentRecordsView';
 
-const StudentMasteryChart = lazy(() =>
-  import('@/components/shared/StudentMasteryChart').then((m) => ({ default: m.StudentMasteryChart }))
+const StudentProgressSheet = lazy(() =>
+  import('@/components/student/StudentProgressSheet').then((m) => ({ default: m.StudentProgressSheet }))
+);
+const InteractiveLessonReader = lazy(() =>
+  import('@/components/student/InteractiveLessonReader').then((m) => ({ default: m.InteractiveLessonReader }))
 );
 const CoordinatorPanel = lazy(() =>
   import('./student/CoordinatorPanel').then((m) => ({ default: m.CoordinatorPanel }))
@@ -121,6 +132,8 @@ const ControlledChatPanel = lazy(() =>
 );
 
 type StudentTab = 'home' | 'study' | 'practice' | 'maps' | 'exam' | 'teacher' | 'records' | 'coordinator';
+
+const SHORT_ROUND_SIZE = 10;
 
 interface StudentAppProps {
   profile: AuthProfile;
@@ -132,9 +145,56 @@ interface StudentAppProps {
   onToggleTheme: () => void;
   fontSize: FontSizeKey;
   onCycleFontSize: () => void;
+  showTashkeel?: boolean;
+  dailyGoal?: number;
   onOpenSettings?: () => void;
   onLogout: () => void;
   onTimedExamActiveChange?: (active: boolean) => void;
+  onPracticeActiveChange?: (active: boolean) => void;
+  onHomeScreenChange?: (onHome: boolean) => void;
+}
+
+function DailyGoalRing({ done, goal }: { done: number; goal: number }) {
+  const safeGoal = Math.max(1, goal);
+  const ratio = Math.min(1, done / safeGoal);
+  const r = 15;
+  const circ = 2 * Math.PI * r;
+  const dashOffset = circ * (1 - ratio);
+  const completed = done >= safeGoal;
+
+  return (
+    <div className="flex items-center gap-2" title={`الهدف اليومي: ${done} من ${safeGoal}`}>
+      <svg width="38" height="38" viewBox="0 0 38 38" className="shrink-0 -rotate-90" aria-hidden="true">
+        <circle
+          cx="19"
+          cy="19"
+          r={r}
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="3.5"
+          className="text-muted"
+        />
+        <circle
+          cx="19"
+          cy="19"
+          r={r}
+          fill="none"
+          stroke={completed ? 'var(--ok)' : 'var(--g)'}
+          strokeWidth="3.5"
+          strokeLinecap="round"
+          strokeDasharray={circ}
+          strokeDashoffset={dashOffset}
+          className="transition-all duration-300"
+        />
+      </svg>
+      <div className="leading-tight">
+        <div dir="ltr" className="text-xs font-extrabold tabular-nums text-foreground">
+          {done}/{safeGoal}
+        </div>
+        <div className="text-[10px] text-muted-foreground">هدف اليوم</div>
+      </div>
+    </div>
+  );
 }
 
 export function StudentApp({
@@ -147,21 +207,25 @@ export function StudentApp({
   onToggleTheme,
   fontSize,
   onCycleFontSize,
+  showTashkeel = true,
+  dailyGoal = DEFAULT_DAILY_GOAL,
   onOpenSettings,
   onLogout,
   onTimedExamActiveChange,
+  onPracticeActiveChange,
+  onHomeScreenChange,
 }: StudentAppProps) {
   const effectiveClassId = previewClassId || profile.class_id || 'prep';
   const seat = profile.seat || 0;
 
   const [tab, setTab] = useState<StudentTab>('home');
   const [loadingBoot, setLoadingBoot] = useState(true);
-  const [loadingSubject, setLoadingSubject] = useState(false);
 
   // Core data
   const [classNameAr, setClassNameAr] = useState('الفرقة الدراسية');
   const [subjects, setSubjects] = useState<SubjectRow[]>([]);
   const [classLessons, setClassLessons] = useState<LessonRow[]>([]);
+  const [subjectMasterySummary, setSubjectMasterySummary] = useState<Map<string, number>>(() => new Map());
   const [isCoordinator, setIsCoordinator] = useState<boolean>(Boolean(profile.is_coordinator));
   const [chatMutedUntil, setChatMutedUntil] = useState<string | null>(null);
   const [chatQuestionDraft, setChatQuestionDraft] = useState<ChatQuestionDraft | null>(null);
@@ -172,6 +236,7 @@ export function StudentApp({
   const [lessons, setLessons] = useState<LessonRow[]>([]);
   const [questions, setQuestions] = useState<QuestionRow[]>([]);
   const [mindMaps, setMindMaps] = useState<MindMapRow[]>([]);
+  const [interactivePack, setInteractivePack] = useState<InteractiveLessonPack | null>(null);
 
   // Student personal state
   const [progressMap, setProgressMap] = useState<Map<string, StudentProgressRow>>(() => new Map());
@@ -179,7 +244,7 @@ export function StudentApp({
   const [bookmarkedIds, setBookmarkedIds] = useState<Set<string>>(() => new Set());
   const [notesMap, setNotesMap] = useState<Map<string, StudentLessonNoteRow>>(() => new Map());
 
-  // Exams, attendance, messages, notifications, banners, leaderboard
+  // Exams, attendance, notifications, banners, leaderboard
   const [exams, setExams] = useState<ExamRow[]>([]);
   const [attempts, setAttempts] = useState<ExamAttemptRow[]>([]);
   const [sessions, setSessions] = useState<AttendanceSessionRow[]>([]);
@@ -192,6 +257,17 @@ export function StudentApp({
   // UI sub-states
   const [notifsOpen, setNotifsOpen] = useState(false);
   const [toolsOpen, setToolsOpen] = useState(false);
+  const [progressSheetOpen, setProgressSheetOpen] = useState(false);
+  const [weeklyPlanOpen, setWeeklyPlanOpen] = useState(false);
+  const [lockedSectionOpen, setLockedSectionOpen] = useState(false);
+  const [showAllPracticeLessons, setShowAllPracticeLessons] = useState(false);
+  const [otherModesOpen, setOtherModesOpen] = useState(false);
+  const [customOpen, setCustomOpen] = useState(false);
+  const [lessonStep, setLessonStep] = useState<LessonStepKey>('book');
+  const [lessonNotesOpen, setLessonNotesOpen] = useState(false);
+  const [lessonQaOpen, setLessonQaOpen] = useState(false);
+  const [lessonStepsDone, setLessonStepsDone] = useState<Set<LessonStepKey>>(() => new Set());
+
   const [lastStudyLoc, setLastStudyLoc] = useState<LastStudyLocation | null>(() =>
     getLastStudyLocation(seat)
   );
@@ -210,22 +286,13 @@ export function StudentApp({
     setActivePractice({ sessionId: practiceSessionSeqRef.current, title, items });
   }, []);
   const [activeTimedExam, setActiveTimedExam] = useState<ExamRow | null>(null);
-
-  // Notify root App.tsx whenever a timed exam is running so OTA updater never reloads mid-exam
-  useEffect(() => {
-    const active = Boolean(activeTimedExam);
-    onTimedExamActiveChange?.(active);
-    return () => {
-      onTimedExamActiveChange?.(false);
-    };
-  }, [activeTimedExam, onTimedExamActiveChange]);
   const [reviewExamData, setReviewExamData] = useState<{
     exam: ExamRow;
     attempt: ExamAttemptRow | null;
     items: QuestionRow[];
   } | null>(null);
   const [customLessons, setCustomLessons] = useState<Set<number>>(() => new Set());
-  const [customCount, setCustomCount] = useState(15);
+  const [customCount, setCustomCount] = useState(10);
   const [syncState, setSyncState] = useState<'saved' | 'pending' | 'offline'>(
     typeof navigator !== 'undefined' && !navigator.onLine ? 'offline' : 'saved'
   );
@@ -233,6 +300,27 @@ export function StudentApp({
   const [rtReconnectKey, setRtReconnectKey] = useState(0);
   const [dailyReminderOn, setDailyReminderOn] = useState<boolean>(() => isDailyStudyReminderEnabled());
   const examBackTapRef = useRef(0);
+
+  // Sync Exam, Practice Focus Mode & Home visibility back to App.tsx (for OTA guard)
+  useEffect(() => {
+    const active = Boolean(activeTimedExam);
+    onTimedExamActiveChange?.(active);
+    return () => {
+      onTimedExamActiveChange?.(false);
+    };
+  }, [activeTimedExam, onTimedExamActiveChange]);
+
+  useEffect(() => {
+    const active = Boolean(activePractice);
+    onPracticeActiveChange?.(active);
+    return () => {
+      onPracticeActiveChange?.(false);
+    };
+  }, [activePractice, onPracticeActiveChange]);
+
+  useEffect(() => {
+    onHomeScreenChange?.(tab === 'home' && !activePractice && !activeTimedExam && !reviewExamData);
+  }, [tab, activePractice, activeTimedExam, reviewExamData, onHomeScreenChange]);
 
   const activeSubject = useMemo(
     () => subjects.find((s) => s.subject_id === activeSubjectId) || subjects[0] || null,
@@ -295,11 +383,10 @@ export function StudentApp({
     };
   }, [flushOfflineQueue]);
 
-  // 1) Initial Boot Fetch (class, subjects, banners, notifications, exams, attendance, grades, messages)
+  // 1) Initial Boot Fetch
   const loadBoot = useCallback(async () => {
     setLoadingBoot(true);
 
-    // Hydrate cached class/subjects metadata immediately so cold offline boots show subjects & cached lessons
     const bootMetaKey = `ims_v4_boot_meta_${effectiveClassId}`;
     let cachedSubList: SubjectRow[] = [];
     try {
@@ -365,7 +452,6 @@ export function StudentApp({
       setNotifications((notifRes.data || []) as NotificationRow[]);
       setExams((examRes.data || []) as ExamRow[]);
 
-      // Fetch all lessons across active class subjects for the "خطة الأسبوع الحالي" card
       if (liveSubList.length > 0) {
         const { data: allLes } = await supabase
           .from('lessons')
@@ -379,7 +465,7 @@ export function StudentApp({
       }
 
       if (!isPreview && seat) {
-        const [selfRes, attSesRes, attRecRes, gradeRes, attmpRes, daysRes, bmRes] = await Promise.all([
+        const [selfRes, attSesRes, attRecRes, gradeRes, attmpRes, daysRes, bmRes, allProgRes] = await Promise.all([
           supabase.from('students').select('is_coordinator, chat_muted_until').eq('seat', seat).maybeSingle(),
           supabase.from('attendance_sessions').select('*').eq('class_id', effectiveClassId).order('session_date', { ascending: false }),
           supabase.from('attendance_records').select('*').eq('seat', seat),
@@ -387,6 +473,7 @@ export function StudentApp({
           supabase.from('exam_attempts').select('*').eq('seat', seat).eq('is_preview', false),
           supabase.from('student_study_days').select('*').eq('seat', seat),
           supabase.from('student_bookmarks').select('question_id').eq('seat', seat),
+          supabase.from('student_progress').select('subject_id, box').eq('seat', seat),
         ]);
         if (selfRes.data) {
           setIsCoordinator(Boolean(selfRes.data.is_coordinator));
@@ -402,6 +489,20 @@ export function StudentApp({
         );
         setStudyDays(dMap);
         setBookmarkedIds(new Set((bmRes.data || []).map((b: { question_id: string }) => b.question_id)));
+
+        // Compute lightweight per-subject mastery % for the Subject Switcher
+        const agg = new Map<string, { sum: number; count: number }>();
+        ((allProgRes.data || []) as { subject_id: string; box: number }[]).forEach((row) => {
+          const cur = agg.get(row.subject_id) || { sum: 0, count: 0 };
+          cur.sum += (Number(row.box) || 0) / 5;
+          cur.count += 1;
+          agg.set(row.subject_id, cur);
+        });
+        const pctMap = new Map<string, number>();
+        agg.forEach((v, k) => {
+          pctMap.set(k, v.count > 0 ? Math.round((v.sum / v.count) * 100) : 0);
+        });
+        setSubjectMasterySummary(pctMap);
       }
 
       const savedSub = previewSubjectId || localStorage.getItem(`ims_v4_subj_${effectiveClassId}`) || '';
@@ -417,7 +518,7 @@ export function StudentApp({
         cachedSubList[0]?.subject_id ||
         savedSub;
       if (fallbackSub) setActiveSubjectId(fallbackSub);
-      toast.error('تعذّر تحميل بيانات المنصة، سيتم استخدام النسخة المحفوظة محلياً');
+      toast.error('تعذّر الاتصال — تم تحميل النسخة المحفوظة محلياً');
     } finally {
       setLoadingBoot(false);
     }
@@ -427,32 +528,27 @@ export function StudentApp({
     void loadBoot();
   }, [loadBoot]);
 
-  // 2) Lazy-Load Active Subject Bundle ONLY (strictly never loads locked-lesson questions or all 16,827 questions!)
+  // 2) Lazy-Load Active Subject Bundle ONLY (strictly unlocked lessons!)
   const loadSubjectBundle = useCallback(
     async (subjId: string) => {
       if (!subjId) return;
-      setLoadingSubject(true);
       setSelectedLessonNo(null);
       setSelectedMapId(null);
       setCustomLessons(new Set());
+      setInteractivePack(null);
 
-      // Show cached bundle immediately if available (strictly filtered to unlocked lessons!)
       const cached = await getCachedSubjectBundle(subjId);
       if (cached) {
-        const cachedUnlocked = cached.lessons
-          .filter(isLessonUnlockedNow)
-          .map((l) => l.lesson_no);
+        const cachedUnlocked = cached.lessons.filter(isLessonUnlockedNow).map((l) => l.lesson_no);
         setLessons(cached.lessons);
         setQuestions(filterQuestionsByUnlockedLessons(cached.questions, cachedUnlocked));
         setMindMaps(cached.mindMaps);
         if (typeof navigator !== 'undefined' && !navigator.onLine) {
-          setLoadingSubject(false);
           return;
         }
       }
 
       try {
-        // Fetch lessons & mind maps first so DB question query strictly fetches ONLY unlocked lessons
         const [lesRes, mapRes] = await Promise.all([
           supabase.from('lessons').select('*').eq('subject_id', subjId).order('lesson_no'),
           supabase.from('mind_maps').select('*').eq('subject_id', subjId).order('lesson_no'),
@@ -461,7 +557,6 @@ export function StudentApp({
         if (mapRes.error) throw mapRes.error;
 
         const lesList = (lesRes.data || []) as LessonRow[];
-        // Never wipe a valid local offline cache with an empty unauthenticated RLS response
         if (lesList.length === 0 && cached && cached.lessons.length > 0) {
           const { data: sesCheck } = await supabase.auth.getSession();
           if (!sesCheck.session) {
@@ -510,8 +605,6 @@ export function StudentApp({
         }
       } catch {
         if (!cached) toast.error('تعذّر تحميل محتوى المادة');
-      } finally {
-        setLoadingSubject(false);
       }
     },
     [effectiveClassId, isPreview, seat]
@@ -528,7 +621,22 @@ export function StudentApp({
     }
   }, [activeSubjectId, effectiveClassId, loadSubjectBundle]);
 
-  // 3) Supabase Realtime Subscriptions (Notifications Bell, Global Banners — re-binds on app resume!)
+  // Lazy-load optional Interactive Book Pack (IndexedDB offline-first) for active subject
+  useEffect(() => {
+    if (!activeSubject) {
+      setInteractivePack(null);
+      return;
+    }
+    let cancelled = false;
+    void fetchInteractivePack(activeSubject).then((pack) => {
+      if (!cancelled) setInteractivePack(pack);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeSubject]);
+
+  // 3) Supabase Realtime Subscriptions
   useEffect(() => {
     const channel = supabase
       .channel(`ims_student_${effectiveClassId}_${seat}_${rtReconnectKey}`)
@@ -560,7 +668,7 @@ export function StudentApp({
     };
   }, [effectiveClassId, seat, rtReconnectKey]);
 
-  // 4) Auto-resync on Android app resume / tab visibility / online reconnect (1.5s debounced)
+  // 4) Auto-resync on resume
   useAppResume(
     useCallback(async () => {
       setRtReconnectKey((k) => k + 1);
@@ -578,7 +686,7 @@ export function StudentApp({
     !activeTimedExam
   );
 
-  // 5) Android Hardware Back Button hierarchy (sub-views -> non-home tabs -> exam confirmation -> root exit)
+  // 5) Android Hardware Back Button hierarchy
   useAndroidBackHandler(
     useCallback(() => {
       if (activeTimedExam) {
@@ -586,10 +694,10 @@ export function StudentApp({
         if (now - examBackTapRef.current <= 2000) {
           examBackTapRef.current = 0;
           setActiveTimedExam(null);
-          toast.info('تم الخروج مؤقتاً من شاشة الامتحان — إجاباتك محفوظة محلياً');
+          toast.info('تم الخروج مؤقتاً — إجاباتك محفوظة محلياً');
         } else {
           examBackTapRef.current = now;
-          toast.warning('يوجد امتحان مؤقت جارٍ! اضغط رجوع مرة أخرى خلال ثانيتين للخروج (إجاباتك محفوظة محلياً)');
+          toast.warning('يوجد امتحان مؤقت جارٍ — اضغط رجوع مجدداً خلال ثانيتين للخروج');
         }
         return true;
       }
@@ -621,18 +729,10 @@ export function StudentApp({
     }, [activePractice, activeTimedExam, isPreview, onExitPreview, reviewExamData, selectedLessonNo, selectedMapId, tab])
   );
 
-  // Computed metrics for active subject (STRICT lesson-by-lesson gatekeeping)
-  const unlockedLessons = useMemo(
-    () => lessons.filter(isLessonUnlockedNow),
-    [lessons]
-  );
-
-  const lockedLessonsCount = Math.max(0, lessons.length - unlockedLessons.length);
-
-  const unlockedLessonSet = useMemo(
-    () => new Set(unlockedLessons.map((l) => l.lesson_no)),
-    [unlockedLessons]
-  );
+  // STRICT lesson-by-lesson isolation
+  const unlockedLessons = useMemo(() => lessons.filter(isLessonUnlockedNow), [lessons]);
+  const lockedLessons = useMemo(() => lessons.filter((l) => !isLessonUnlockedNow(l)), [lessons]);
+  const unlockedLessonSet = useMemo(() => new Set(unlockedLessons.map((l) => l.lesson_no)), [unlockedLessons]);
 
   const studyItems = useMemo(
     () => filterQuestionsByUnlockedLessons(questions, unlockedLessonSet),
@@ -644,6 +744,11 @@ export function StudentApp({
     [mindMaps, unlockedLessonSet]
   );
 
+  const unlockedBookUnits = useMemo(
+    () => filterInteractiveUnitsByUnlockedLessons(interactivePack, unlockedLessonSet),
+    [interactivePack, unlockedLessonSet]
+  );
+
   const openStudyLesson = useCallback(
     (les: LessonRow) => {
       if (!isLessonUnlockedNow(les)) {
@@ -651,6 +756,11 @@ export function StudentApp({
         return;
       }
       setSelectedLessonNo(les.lesson_no);
+      setLessonStep('book');
+      setLessonNotesOpen(false);
+      setLessonQaOpen(false);
+      setLessonStepsDone(getLessonCompletedSteps(seat, les.subject_id, les.lesson_no));
+
       const savedNote = notesMap.get(`${les.subject_id}:${les.lesson_no}`);
       setNoteDraft(savedNote?.content || '');
       if (!isPreview && seat) {
@@ -670,22 +780,25 @@ export function StudentApp({
   const startSingleLessonPractice = useCallback(
     (les: LessonRow) => {
       if (!unlockedLessonSet.has(les.lesson_no)) {
-        toast.info('هذا الدرس مغلق حالياً ولا يمكن التدرب عليه قبل فتحه');
+        toast.info('هذا الدرس مغلق حالياً');
         return;
       }
       const lesItems = studyItems.filter((q) => q.lesson_no === les.lesson_no);
       if (lesItems.length === 0) {
-        toast.info('لا توجد أسئلة متاحة لهذا الدرس حالياً');
+        toast.info('لا توجد أسئلة لهذا الدرس حالياً');
         return;
       }
+      if (activeSubject) {
+        setLessonStepsDone(markLessonStepDone(seat, activeSubject.subject_id, les.lesson_no, 'practice'));
+      }
       startPracticeSession(
-        `تدرّب على الدرس ${les.lesson_no} فقط: ${les.name}`,
+        `الدرس ${les.lesson_no}: ${les.name}`,
         lesItems
           .slice()
           .sort((a, b) => (progressMap.get(a.id)?.box || 0) - (progressMap.get(b.id)?.box || 0))
       );
     },
-    [progressMap, startPracticeSession, studyItems, unlockedLessonSet]
+    [activeSubject, progressMap, seat, startPracticeSession, studyItems, unlockedLessonSet]
   );
 
   const masteryByLesson = useMemo(() => {
@@ -700,21 +813,19 @@ export function StudentApp({
     });
   }, [lessons, progressMap, studyItems]);
 
-  const masteredCount = useMemo(
-    () => studyItems.filter((q) => (progressMap.get(q.id)?.box || 0) >= 4).length,
-    [progressMap, studyItems]
-  );
-
   const overallPct = useMemo(() => {
     if (studyItems.length === 0) return 0;
     const sum = studyItems.reduce((acc, q) => acc + (progressMap.get(q.id)?.box || 0) / 5, 0);
     return Math.round((sum / studyItems.length) * 100);
   }, [progressMap, studyItems]);
 
-  const streak = useMemo(() => computeStreak(studyDays), [studyDays]);
+  const streakInfo = useMemo(() => computeStreakWithGrace(studyDays), [studyDays]);
+  const todayAnswers = studyDays.get(todayDayNum()) || 0;
+
+  // Short rounds (7–10 questions default) for daily review & unlocked comprehensive review
   const dailyData = useMemo(
-    () => buildDailyQueue(studyItems, progressMap, activeSubject?.daily_size || 15),
-    [activeSubject?.daily_size, progressMap, studyItems]
+    () => buildDailyQueue(studyItems, progressMap, SHORT_ROUND_SIZE),
+    [progressMap, studyItems]
   );
 
   const attendancePct = useMemo(() => {
@@ -727,11 +838,11 @@ export function StudentApp({
     () =>
       computeBadges({
         lessonMasteries: masteryByLesson.map((m) => m.pct / 100),
-        streak,
+        streak: streakInfo.streak,
         masteredTraps: studyItems.filter((q) => q.is_trap && (progressMap.get(q.id)?.box || 0) >= 4).length,
         attendancePct,
       }),
-    [attendancePct, masteryByLesson, progressMap, streak, studyItems]
+    [attendancePct, masteryByLesson, progressMap, streakInfo.streak, studyItems]
   );
 
   // Handlers
@@ -783,12 +894,11 @@ export function StudentApp({
         setSyncState('pending');
       }
     } catch {
-      // Never let IndexedDB/network failures freeze the practice session UI
       try {
         await enqueueOfflineSync({ id: buildProgressSyncId(next), kind: 'progress', payload: progPayload });
         await enqueueOfflineSync({ id: `day:${seat}:${t}`, kind: 'study_day', payload: dayPayload });
       } catch {
-        // Ignore secondary storage errors (e.g., private browsing quota)
+        // ignore secondary errors
       }
       setSyncState('pending');
     }
@@ -807,11 +917,12 @@ export function StudentApp({
       toast.info('تمت الإزالة من المفضلة');
     } else {
       await supabase.from('student_bookmarks').upsert({ seat, question_id: q.id, subject_id: q.subject_id });
-      toast.success('تم الحفظ في المفضلة للمراجعة لاحقاً');
+      toast.success('تم الحفظ في المفضلة');
     }
   };
 
-  const handleSaveLessonNote = async (lessonNo: number, content: string, audioPosSec?: number) => {
+  // Audio UI removed — keep audio_pos_sec intact in DB without changing schema
+  const handleSaveLessonNote = async (lessonNo: number, content: string) => {
     if (!activeSubject) return;
     const key = `${activeSubject.subject_id}:${lessonNo}`;
     const existing = notesMap.get(key);
@@ -820,7 +931,7 @@ export function StudentApp({
       subject_id: activeSubject.subject_id,
       lesson_no: lessonNo,
       content,
-      audio_pos_sec: audioPosSec !== undefined ? audioPosSec : existing?.audio_pos_sec || 0,
+      audio_pos_sec: existing?.audio_pos_sec || 0,
       updated_at: new Date().toISOString(),
     };
     setNotesMap((prev) => new Map(prev).set(key, row));
@@ -828,14 +939,14 @@ export function StudentApp({
 
     if (!navigator.onLine) {
       await enqueueOfflineSync({ id: `note:${seat}:${key}`, kind: 'note', payload: row as unknown as Record<string, unknown> });
-      toast.info('تم حفظ الملاحظة محلياً وستتم مزامنتها عند عودة الإنترنت');
+      toast.info('تم حفظ الملاحظة محلياً');
       return;
     }
     const { error } = await supabase
       .from('student_lesson_notes')
       .upsert(row, { onConflict: 'seat,subject_id,lesson_no' });
-    if (!error && audioPosSec === undefined) {
-      toast.success('تم حفظ ملاحظاتك على الدرس');
+    if (!error) {
+      toast.success('تم حفظ الملاحظة');
     }
   };
 
@@ -870,7 +981,7 @@ export function StudentApp({
     return (!att || att.status === 'started') && !expired;
   });
 
-  // Current Week Plan ("خطة الأسبوع الحالي"): Next Prep lessons + Week-assigned lessons + Active exams across all class subjects
+  // Weekly Plan items (rendered inside collapsible Block 2 on Home)
   const weeklyPlanItems = useMemo(() => {
     const subMap = new Map(subjects.map((s) => [s.subject_id, s]));
     const now = Date.now();
@@ -889,7 +1000,6 @@ export function StudentApp({
 
     const list: PlanItem[] = [];
 
-    // 1) Next Prep lessons across all subjects (highest priority)
     classLessons
       .filter((l) => l.is_next_prep && isLessonUnlockedNow(l))
       .forEach((l) => {
@@ -906,7 +1016,6 @@ export function StudentApp({
         });
       });
 
-    // 2) Lessons explicitly assigned to this week
     classLessons
       .filter((l) => {
         if (!l.assigned_week_start || l.is_next_prep || !isLessonUnlockedNow(l)) return false;
@@ -927,7 +1036,6 @@ export function StudentApp({
         });
       });
 
-    // 3) Active exams for this week
     exams
       .filter((e) => {
         const expired = e.deadline_at && new Date(e.deadline_at).getTime() < now - sevenDaysMs;
@@ -951,78 +1059,26 @@ export function StudentApp({
     return list;
   }, [activeSubjectId, attempts, classLessons, exams, masteryByLesson, subjects]);
 
-  const renderWeeklyPlanCard = () => {
-    const doneCount = weeklyPlanItems.filter((i) => i.done).length;
-    return (
-      <Card className="border-[var(--g)]/25 bg-card">
-        <CardHeader>
-          <CardTitle className="flex flex-wrap items-center justify-between gap-2 text-sm">
-            <span className="flex items-center gap-2">
-              <Calendar className="h-4 w-4 text-[var(--g)]" />
-              <span>خطة الأسبوع الحالي والتحضير القادم</span>
-            </span>
-            <Badge variant={weeklyPlanItems.length > 0 && doneCount === weeklyPlanItems.length ? 'success' : 'gold'}>
-              {weeklyPlanItems.length > 0 ? `تم ${doneCount} من ${weeklyPlanItems.length}` : 'محدّثة تلقائياً'}
-            </Badge>
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-2">
-          {weeklyPlanItems.length === 0 ? (
-            <p className="text-xs text-muted-foreground leading-relaxed">
-              لا توجد دروس تحضير قادمة أو امتحانات مجدولة لهذا الأسبوع بعد — تابع وردك اليومي من الدروس المفتوحة.
-            </p>
-          ) : (
-            weeklyPlanItems.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => {
-                  if (item.kind === 'exam' && item.exam) {
-                    setTab('exam');
-                    return;
-                  }
-                  if (item.subjectId !== activeSubjectId) {
-                    setActiveSubjectId(item.subjectId);
-                  }
-                  setTab('study');
-                  if (item.lessonNo !== undefined) {
-                    setSelectedLessonNo(item.lessonNo);
-                  }
-                }}
-                className={`flex w-full items-center justify-between gap-2.5 rounded-xl border p-3 text-right transition-colors cursor-pointer ${
-                  item.kind === 'prep'
-                    ? 'border-[var(--gold)]/60 bg-[var(--partbg)]/40 hover:bg-[var(--partbg)]/70'
-                    : 'border-border bg-muted/30 hover:border-[var(--g)]'
-                }`}
-              >
-                <div className="min-w-0 space-y-0.5">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    {item.kind === 'prep' ? (
-                      <Badge variant="gold">
-                        <Star className="h-3 w-3 fill-current" />
-                        <span>تحضير اللقاء القادم</span>
-                      </Badge>
-                    ) : item.kind === 'exam' ? (
-                      <Badge variant="danger">امتحان الأسبوع</Badge>
-                    ) : (
-                      <Badge variant="default">درس الأسبوع</Badge>
-                    )}
-                    <Badge variant="muted">{item.subjectName}</Badge>
-                  </div>
-                  <div className="truncate font-heading text-xs font-bold text-foreground">{item.title}</div>
-                </div>
-                <Badge variant={item.done ? 'success' : 'muted'} className="shrink-0">
-                  {item.done ? 'تم ✓' : 'متبقي'}
-                </Badge>
-              </button>
-            ))
-          )}
-        </CardContent>
-      </Card>
-    );
-  };
+  const latestUnlockedLesson = unlockedLessons.length > 0 ? unlockedLessons[unlockedLessons.length - 1] : null;
+  const recentThreeUnlocked = useMemo(() => unlockedLessons.slice(-3).reverse(), [unlockedLessons]);
 
-  // Strictly MAX 5 Bottom Tabs on Mobile (UX/UI Global Standards Guide p.7)
+  const wrongQuestions = useMemo(
+    () =>
+      studyItems.filter((q) => {
+        const p = progressMap.get(q.id);
+        return p && p.last_score < 0.8;
+      }),
+    [progressMap, studyItems]
+  );
+
+  const bookmarkedStudyItems = useMemo(
+    () => studyItems.filter((q) => bookmarkedIds.has(q.id)),
+    [bookmarkedIds, studyItems]
+  );
+
+  const trapStudyItems = useMemo(() => studyItems.filter((q) => q.is_trap), [studyItems]);
+
+  // Keep all 5 bottom navigation tabs including «الرسائل» (Chat) ALWAYS visible outside Focus/Exam!
   const navItems: { id: StudentTab; label: string; icon: typeof Home }[] = [
     { id: 'home', label: 'الرئيسية', icon: Home },
     { id: 'study', label: 'ذاكر', icon: BookOpen },
@@ -1031,32 +1087,39 @@ export function StudentApp({
     { id: 'teacher', label: 'الرسائل', icon: MessageSquare },
   ];
 
+  // Focus Mode hides TopAppBar & BottomNav during active PracticeSession
+  const inFocusMode = Boolean(activePractice);
+
   return (
     <div className="min-h-dvh bg-background text-foreground">
-      <TopAppBar
-        title={activeSubject?.short_name || activeSubject?.name || 'أكاديمية ابن مسعود'}
-        switcherLabel={activeSubject ? `${activeSubject.short_name || activeSubject.name}` : 'اختر المادة'}
-        onOpenSwitcher={subjects.length > 0 ? () => setSwitcherOpen(true) : undefined}
-        theme={theme}
-        onToggleTheme={onToggleTheme}
-        fontSize={fontSize}
-        onCycleFontSize={onCycleFontSize}
-        unreadCount={unreadNotifCount}
-        onOpenNotifications={() => setNotifsOpen(true)}
-        onOpenTools={() => setToolsOpen(true)}
-        onOpenSettings={onOpenSettings}
-        syncState={syncState}
-        pendingCount={pendingSyncCount}
-        previewBadge={isPreview}
-        onExitPreview={onExitPreview}
-        onLogout={onLogout}
-      />
+      {!inFocusMode && (
+        <TopAppBar
+          title={activeSubject?.short_name || activeSubject?.name || 'أكاديمية ابن مسعود'}
+          switcherLabel={activeSubject ? `${activeSubject.short_name || activeSubject.name}` : 'اختر المادة'}
+          onOpenSwitcher={subjects.length > 0 ? () => setSwitcherOpen(true) : undefined}
+          theme={theme}
+          onToggleTheme={onToggleTheme}
+          fontSize={fontSize}
+          onCycleFontSize={onCycleFontSize}
+          unreadCount={unreadNotifCount}
+          onOpenNotifications={() => setNotifsOpen(true)}
+          onOpenTools={() => setToolsOpen(true)}
+          onOpenSettings={onOpenSettings}
+          syncState={syncState}
+          pendingCount={pendingSyncCount}
+          previewBadge={isPreview}
+          onExitPreview={onExitPreview}
+          onLogout={onLogout}
+        />
+      )}
 
-      {/* Consolidated Tools & Secondary Resources Sheet («أدوات») */}
+      {/* Consolidated Tools Sheet («أدوات») — houses Settings, Logout, Theme, Resources, Records & Coordinator */}
       <ToolsSheetDialog
         open={toolsOpen}
         onOpenChange={setToolsOpen}
         roleKind="student"
+        theme={theme}
+        onToggleTheme={onToggleTheme}
         activeSubject={activeSubject}
         mindMapsCount={unlockedMindMaps.length}
         isCoordinator={isCoordinator}
@@ -1070,10 +1133,11 @@ export function StudentApp({
         onOpenRecords={() => setTab('records')}
         onOpenCoordinator={() => setTab('coordinator')}
         onOpenSettings={onOpenSettings}
+        onLogout={onLogout}
       />
 
-      <main className="mx-auto max-w-4xl px-3.5 sm:px-5 pt-4 app-pb">
-        <GlobalBannerBar banners={banners} />
+      <main className={`mx-auto max-w-4xl px-3.5 sm:px-5 ${inFocusMode ? 'pt-0 pb-6' : 'pt-4 app-pb'}`}>
+        {!inFocusMode && <GlobalBannerBar banners={banners} />}
 
         {loadingBoot ? (
           <PageSkeleton />
@@ -1106,122 +1170,70 @@ export function StudentApp({
             }}
             onClose={() => setActivePractice(null)}
             onRestart={() =>
-              startPracticeSession(activePractice.title, shuffle(activePractice.items))
+              startPracticeSession(
+                activePractice.title,
+                shuffle(activePractice.items).slice(0, Math.min(SHORT_ROUND_SIZE, activePractice.items.length))
+              )
             }
           />
         ) : (
           <BlurFade key={`${tab}-${activeSubjectId}`}>
-            {/* ==================== TAB 1: HOME ==================== */}
+            {/* ==================== TAB 1: HOME (STRICTLY 3 BLOCKS) ==================== */}
             {tab === 'home' && (
-              <div className="space-y-4">
-                {/* Greeting Hero */}
-                <Card className="relative overflow-hidden border-0 bg-[var(--gfield)] text-white islamic-hero-pattern shadow-md">
-                  <BorderBeam duration={11} colorFrom="#F6C935" colorTo="#5BE0AA" />
+              <div className="space-y-3.5">
+                {/* BLOCK 1: Single Smart «ابدأ الآن» Hero Card */}
+                <Card className="overflow-hidden border-0 bg-[var(--gfield)] text-white islamic-hero-pattern shadow-md">
                   <CardContent className="p-5 space-y-4">
-                    <div className="flex items-start justify-between gap-3">
-                      <div>
-                        <div className="text-xs font-medium text-white/80">
-                          {classNameAr} • {activeSubject?.name}
-                        </div>
-                        <h1 className="mt-1 font-heading text-xl font-bold">
-                          أهلاً بك يا {firstName(profile.name)}
-                        </h1>
-                        <p className="mt-1 text-xs text-white/85">
-                          أتقنت <strong className="text-[var(--gold)]">{masteredCount}</strong> من{' '}
-                          <strong>{studyItems.length}</strong> سؤالاً متاحاً في هذه المادة
-                        </p>
+                    <div className="space-y-1">
+                      <div className="text-xs text-white/80">
+                        أهلاً يا {firstName(profile.name)} • {activeSubject?.short_name || activeSubject?.name}
                       </div>
-                      <div className="flex items-center gap-1.5 shrink-0">
-                        {isCoordinator && !isPreview && (
-                          <button
-                            type="button"
-                            onClick={() => setTab('coordinator')}
-                            className="flex flex-col items-center rounded-2xl bg-[var(--gold)] px-3 py-2 text-center text-[#1D1500] hover:brightness-95 transition-all cursor-pointer shadow-xs"
-                          >
-                            <HeartHandshake className="h-5 w-5" />
-                            <span className="mt-0.5 text-[10px] font-extrabold">مهام المنسّق</span>
-                          </button>
-                        )}
-                        <button
-                          type="button"
-                          onClick={() => setTab('records')}
-                          className="flex flex-col items-center rounded-2xl bg-white/12 px-3 py-2 text-center hover:bg-white/20 transition-colors cursor-pointer"
-                        >
-                          <Award className="h-5 w-5 text-[var(--gold)]" />
-                          <span className="mt-0.5 text-[10px] font-bold">سجلي وشهادتي</span>
-                        </button>
-                      </div>
-                    </div>
 
-                    {/* 3 Live KPI Counters */}
-                    <div className="grid grid-cols-3 gap-2">
-                      <div className="rounded-2xl bg-black/20 p-2.5 text-center">
-                        <div className="text-lg font-extrabold text-[var(--gold)]">
-                          <NumberTicker value={overallPct} suffix="%" />
-                        </div>
-                        <div className="text-[10px] text-white/80">نسبة الإتقان</div>
-                      </div>
-                      <div className="rounded-2xl bg-black/20 p-2.5 text-center">
-                        <div className="flex items-center justify-center gap-1 text-lg font-extrabold text-[#5BE0AA]">
-                          <Flame className="h-4 w-4 text-[var(--gold)]" />
-                          <NumberTicker value={streak} />
-                        </div>
-                        <div className="text-[10px] text-white/80">أيام المداومة</div>
-                      </div>
-                      <div className="rounded-2xl bg-black/20 p-2.5 text-center">
-                        <div className="text-lg font-extrabold text-white">
-                          <NumberTicker value={attendancePct ?? 100} suffix="%" />
-                        </div>
-                        <div className="text-[10px] text-white/80">نسبة الحضور</div>
-                      </div>
-                    </div>
-                  </CardContent>
-                </Card>
-
-                {/* Pending Timed Exam Alert */}
-                {pendingExam && (
-                  <Card className="border-[var(--gold)] bg-[var(--partbg)]/60">
-                    <CardContent className="flex items-center justify-between gap-3 p-3.5">
-                      <div className="min-w-0">
-                        <Badge variant="gold">امتحان مؤقت متاح الآن</Badge>
-                        <div className="mt-1 truncate font-heading text-sm font-bold">{pendingExam.title}</div>
-                        <div className="text-[11px] text-muted-foreground">
-                          {pendingExam.question_ids.length} سؤالاً • {pendingExam.duration_min || 'مفتوح'} دقيقة
-                        </div>
-                      </div>
-                      <Button variant="gold" size="sm" onClick={() => setActiveTimedExam(pendingExam)}>
-                        <Play className="h-4 w-4" />
-                        <span>ابدأ</span>
-                      </Button>
-                    </CardContent>
-                  </Card>
-                )}
-
-                {/* Current Week Plan & Next Prep Card */}
-                {renderWeeklyPlanCard()}
-
-                {/* Continue Where You Left Off Card */}
-                {lastStudyLoc && !isPreview && (
-                  <Card className="border-[var(--g)]/35 bg-card">
-                    <CardContent className="flex items-center justify-between gap-3 p-3.5">
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--g)]/12 text-[var(--g)]">
-                          <History className="h-5 w-5" />
-                        </span>
-                        <div className="min-w-0">
-                          <div className="text-[11px] font-bold text-[var(--g)]">استكمال المذاكرة من حيث توقفت</div>
-                          <div className="truncate font-heading text-sm font-bold text-foreground">
+                      {pendingExam ? (
+                        <>
+                          <Badge variant="gold">امتحان متاح الآن</Badge>
+                          <h1 className="pt-1 font-heading text-lg font-bold leading-snug">{pendingExam.title}</h1>
+                          <p className="text-xs text-white/85">
+                            {pendingExam.question_ids.length} سؤالاً • {pendingExam.duration_min || 'مفتوح'} دقيقة
+                          </p>
+                        </>
+                      ) : lastStudyLoc && !isPreview ? (
+                        <>
+                          <h1 className="font-heading text-lg font-bold leading-snug">
                             الدرس {lastStudyLoc.lessonNo}: {lastStudyLoc.lessonName}
-                          </div>
-                          {lastStudyLoc.subjectName && (
-                            <div className="text-[11px] text-muted-foreground truncate">
-                              {lastStudyLoc.subjectName}
-                            </div>
-                          )}
-                        </div>
-                      </div>
+                          </h1>
+                          <p className="text-xs text-white/85">
+                            {lastStudyLoc.subjectName || activeSubject?.name} — استكمل من حيث توقفت
+                          </p>
+                        </>
+                      ) : (
+                        <>
+                          <h1 className="font-heading text-lg font-bold leading-snug">ابدأ وردك اليومي</h1>
+                          <p className="text-xs text-white/85">
+                            {dailyData.queue.length > 0
+                              ? `${dailyData.queue.length} أسئلة سريعة من الدروس المفتوحة`
+                              : 'أنهيت مراجعتك اليومية لهذه المادة'}
+                          </p>
+                        </>
+                      )}
+                    </div>
+
+                    {/* Single Primary Action Button */}
+                    {pendingExam ? (
                       <Button
-                        size="sm"
+                        variant="gold"
+                        size="lg"
+                        className="w-full"
+                        onClick={() => setActiveTimedExam(pendingExam)}
+                      >
+                        <Play className="h-4 w-4" />
+                        <span>ابدأ الامتحان</span>
+                      </Button>
+                    ) : lastStudyLoc && !isPreview ? (
+                      <Button
+                        variant="gold"
+                        size="lg"
+                        className="w-full"
                         onClick={() => {
                           if (lastStudyLoc.subjectId !== activeSubjectId) {
                             pendingResumeLessonRef.current = lastStudyLoc.lessonNo;
@@ -1236,307 +1248,365 @@ export function StudentApp({
                           }
                         }}
                       >
-                        <Play className="h-3.5 w-3.5" />
-                        <span>متابعة</span>
+                        <Play className="h-4 w-4" />
+                        <span>متابعة المذاكرة</span>
                       </Button>
-                    </CardContent>
-                  </Card>
-                )}
-
-                {/* Daily 15-Minute Review Card */}
-                <Card className="relative overflow-hidden">
-                  <CardContent className="flex flex-wrap items-center justify-between gap-3 p-4">
-                    <div className="space-y-1">
-                      <div className="flex items-center gap-2">
-                        <Sparkles className="h-4 w-4 text-[var(--gold)]" />
-                        <h2 className="font-heading text-sm font-bold">ورد المراجعة اليومي (15 دقيقة)</h2>
-                      </div>
-                      <p className="text-xs text-muted-foreground">
-                        {dailyData.queue.length > 0
-                          ? `جاهز لك ${dailyData.queue.length} سؤالاً من الدروس المفتوحة (${dailyData.dueCount} للمراجعة + ${dailyData.freshCount} جديد)`
-                          : 'أحسنت! أنهيت مراجعتك اليومية لهذه المادة'}
-                      </p>
-                    </div>
-                    <Button
-                      disabled={dailyData.queue.length === 0}
-                      onClick={() =>
-                        startPracticeSession(
-                          `المراجعة اليومية — ${activeSubject?.short_name || ''}`,
-                          dailyData.queue
-                        )
-                      }
-                    >
-                      <Play className="h-4 w-4" />
-                      <span>{dailyData.queue.length > 0 ? 'ابدأ الورد اليومي' : 'أنهيت اليوم'}</span>
-                    </Button>
-                  </CardContent>
-                </Card>
-
-                {/* Mastery Curve per Lesson with 80% Goal Line */}
-                <Card>
-                  <CardHeader>
-                    <CardTitle className="flex items-center justify-between text-sm">
-                      <span>منحنى الإتقان عبر الدروس</span>
-                      <Badge variant="default">الهدف {Math.round((activeSubject?.mastery_goal || 0.8) * 100)}%</Badge>
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    {loadingSubject ? (
-                      <div className="h-44 animate-pulse rounded-xl bg-muted" />
-                    ) : masteryByLesson.length === 0 ? (
-                      <p className="py-6 text-center text-xs text-muted-foreground">
-                        {activeSubject?.kind === 'تلاوة'
-                          ? 'هذه مادة تلاوة وحلقات قرآن — تابع تقييماتك وحضورك في تبويب «سجلي وشهادتي».'
-                          : 'لا توجد دروس متاحة حالياً في هذه المادة.'}
-                      </p>
+                    ) : dailyData.queue.length > 0 ? (
+                      <Button
+                        variant="gold"
+                        size="lg"
+                        className="w-full"
+                        onClick={() =>
+                          startPracticeSession(
+                            `الورد اليومي — ${activeSubject?.short_name || ''}`,
+                            dailyData.queue
+                          )
+                        }
+                      >
+                        <Play className="h-4 w-4" />
+                        <span>ابدأ وردك اليومي</span>
+                      </Button>
                     ) : (
-                      <Suspense fallback={<div className="h-48 animate-pulse rounded-xl bg-muted" />}>
-                        <StudentMasteryChart
-                          data={masteryByLesson}
-                          goalPct={Math.round((activeSubject?.mastery_goal || 0.8) * 100)}
-                        />
-                      </Suspense>
+                      <Button variant="gold" size="lg" className="w-full" onClick={() => setTab('study')}>
+                        <BookOpen className="h-4 w-4" />
+                        <span>تصفّح الدروس</span>
+                      </Button>
                     )}
                   </CardContent>
                 </Card>
 
-                {/* Achievement Badges */}
+                {/* BLOCK 2: Compact 1-Row Progress Strip + Collapsible «خطة الأسبوع» */}
                 <Card>
-                  <CardHeader>
-                    <CardTitle className="flex items-center gap-2 text-sm">
-                      <Trophy className="h-4 w-4 text-[var(--gold)]" />
-                      <span>شارات الإنجاز والمداومة</span>
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-                    {badges.map((b) => (
-                      <div
-                        key={b.id}
-                        className={`rounded-2xl border p-3 text-center transition-all ${
-                          b.unlocked
-                            ? 'border-[var(--gold)]/50 bg-[var(--partbg)]/50'
-                            : 'border-border bg-muted/40 opacity-60'
-                        }`}
+                  <CardContent className="p-3.5 space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="text-center">
+                        <div dir="ltr" className="text-base font-extrabold tabular-nums text-[var(--g)]">
+                          {overallPct}%
+                        </div>
+                        <div className="text-[10px] text-muted-foreground">الإتقان</div>
+                      </div>
+
+                      <div className="h-7 w-px bg-border" />
+
+                      <div className="text-center">
+                        <div className="flex items-center justify-center gap-1 text-base font-extrabold tabular-nums text-foreground">
+                          <Flame className="h-4 w-4 text-[var(--gold)]" />
+                          <span>{streakInfo.streak}</span>
+                        </div>
+                        <div className="text-[10px] text-muted-foreground">
+                          {streakInfo.graceUsedThisWeek ? 'مداومة (يوم عذر)' : 'أيام المداومة'}
+                        </div>
+                      </div>
+
+                      <div className="h-7 w-px bg-border" />
+
+                      <DailyGoalRing done={todayAnswers} goal={dailyGoal} />
+                    </div>
+
+                    {/* 1-Tap Collapsible Weekly Plan */}
+                    <div className="border-t border-border/70 pt-2">
+                      <button
+                        type="button"
+                        onClick={() => setWeeklyPlanOpen((v) => !v)}
+                        className="flex min-h-[38px] w-full items-center justify-between gap-2 text-right text-xs font-bold text-foreground cursor-pointer"
                       >
-                        <div className="mx-auto mb-1.5 flex h-9 w-9 items-center justify-center rounded-xl bg-card shadow-xs">
-                          {b.icon === 'flame' ? (
-                            <Flame className={`h-4 w-4 ${b.unlocked ? 'text-[var(--gold)]' : 'text-muted-foreground'}`} />
-                          ) : b.icon === 'shield' ? (
-                            <ShieldAlert className={`h-4 w-4 ${b.unlocked ? 'text-[var(--g)]' : 'text-muted-foreground'}`} />
-                          ) : b.icon === 'calendar' ? (
-                            <CalendarCheck2 className={`h-4 w-4 ${b.unlocked ? 'text-[var(--ok)]' : 'text-muted-foreground'}`} />
+                        <span className="inline-flex items-center gap-1.5">
+                          <Calendar className="h-3.5 w-3.5 text-[var(--g)]" />
+                          <span>خطة الأسبوع</span>
+                          {weeklyPlanItems.length > 0 && (
+                            <span className="text-muted-foreground">({weeklyPlanItems.length})</span>
+                          )}
+                        </span>
+                        {weeklyPlanOpen ? (
+                          <ChevronUp className="h-4 w-4 text-muted-foreground" />
+                        ) : (
+                          <ChevronDown className="h-4 w-4 text-muted-foreground" />
+                        )}
+                      </button>
+
+                      {weeklyPlanOpen && (
+                        <div className="mt-2 space-y-1.5">
+                          {weeklyPlanItems.length === 0 ? (
+                            <p className="text-xs text-muted-foreground py-1">
+                              لا توجد مهام مجدولة هذا الأسبوع.
+                            </p>
                           ) : (
-                            <Trophy className={`h-4 w-4 ${b.unlocked ? 'text-[var(--gold)]' : 'text-muted-foreground'}`} />
+                            weeklyPlanItems.map((item) => (
+                              <button
+                                key={item.id}
+                                type="button"
+                                onClick={() => {
+                                  if (item.kind === 'exam' && item.exam) {
+                                    setTab('exam');
+                                    return;
+                                  }
+                                  if (item.subjectId !== activeSubjectId) {
+                                    if (item.lessonNo !== undefined) pendingResumeLessonRef.current = item.lessonNo;
+                                    setActiveSubjectId(item.subjectId);
+                                    setTab('study');
+                                    return;
+                                  }
+                                  setTab('study');
+                                  const target = lessons.find((l) => l.lesson_no === item.lessonNo);
+                                  if (target && isLessonUnlockedNow(target)) openStudyLesson(target);
+                                }}
+                                className="flex w-full items-center justify-between gap-2 rounded-xl border border-border bg-muted/30 px-3 py-2 text-right text-xs hover:border-[var(--g)] cursor-pointer"
+                              >
+                                <div className="min-w-0 truncate font-semibold text-foreground">
+                                  {item.title}
+                                  <span className="mr-1.5 text-[11px] text-muted-foreground">
+                                    • {item.subjectName}
+                                  </span>
+                                </div>
+                                <Badge variant={item.done ? 'success' : 'muted'} className="shrink-0">
+                                  {item.done ? 'تم' : 'متبقي'}
+                                </Badge>
+                              </button>
+                            ))
                           )}
                         </div>
-                        <div className="font-heading text-xs font-bold">{b.title}</div>
-                        <div className="mt-0.5 text-[10px] text-muted-foreground leading-snug">{b.desc}</div>
-                      </div>
-                    ))}
+                      )}
+                    </div>
                   </CardContent>
                 </Card>
 
-                {/* Honor Roll (Leaderboard) */}
-                {leaderboard.length > 0 && (
-                  <Card>
-                    <CardHeader>
-                      <CardTitle className="flex items-center gap-2 text-sm">
-                        <Award className="h-4 w-4 text-[var(--gold)]" />
-                        <span>لوحة الشرف — المتفوقون في {activeSubject?.short_name}</span>
-                      </CardTitle>
-                    </CardHeader>
-                    <CardContent className="space-y-2">
-                      {leaderboard.slice(0, 7).map((entry) => (
-                        <div
-                          key={entry.rank_no}
-                          className={`flex items-center justify-between rounded-xl border px-3 py-2 text-xs ${
-                            entry.is_me
-                              ? 'border-[var(--g)] bg-[var(--g)]/10 font-bold'
-                              : 'border-border bg-card'
-                          }`}
-                        >
-                          <div className="flex items-center gap-2.5">
-                            <span
-                              className={`flex h-6 w-6 items-center justify-center rounded-full text-[11px] font-extrabold ${
-                                entry.rank_no <= 3
-                                  ? 'bg-[var(--gold)] text-[#1D1500]'
-                                  : 'bg-muted text-muted-foreground'
-                              }`}
-                            >
-                              {entry.rank_no}
-                            </span>
-                            <span>
-                              {entry.display_name} {entry.is_me ? '(أنت)' : ''}
-                            </span>
-                          </div>
-                          <div className="flex items-center gap-2 tabular-nums">
-                            <Badge variant="success">{entry.overall_pct}%</Badge>
-                            <span className="text-[11px] text-muted-foreground">{entry.mastered_count} متقن</span>
-                          </div>
-                        </div>
-                      ))}
-                    </CardContent>
-                  </Card>
-                )}
+                {/* BLOCK 3: Lazy «تقدّمي» Sheet Trigger (Recharts / Badges / Leaderboard loaded ONLY on tap!) */}
+                <button
+                  type="button"
+                  onClick={() => setProgressSheetOpen(true)}
+                  className="flex min-h-[60px] w-full items-center justify-between gap-3 rounded-2xl border border-border bg-card px-4 py-3 text-right hover:border-[var(--g)] transition-colors cursor-pointer"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--g)]/12 text-[var(--g)]">
+                      <BarChart3 className="h-5 w-5" />
+                    </span>
+                    <div className="min-w-0">
+                      <div className="font-heading text-sm font-bold text-foreground">تقدّمي</div>
+                      <div className="text-xs text-muted-foreground truncate">
+                        منحنى الإتقان والشارات ولوحة الشرف
+                      </div>
+                    </div>
+                  </div>
+                  <ChevronLeft className="h-4.5 w-4.5 shrink-0 text-muted-foreground" />
+                </button>
               </div>
             )}
 
-            {/* ==================== TAB 2: STUDY (ذاكر + المشجّرات) ==================== */}
+            {/* ==================== TAB 2: STUDY (ذاكر) ==================== */}
             {tab === 'study' && (
               <div className="space-y-4">
-                {/* Clean Sub-Switch between Lessons & Mind Maps */}
-                <div className="grid grid-cols-2 gap-2 rounded-xl bg-muted p-1">
-                  <button
-                    type="button"
-                    onClick={() => setTab('study')}
-                    className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg bg-[var(--g)] text-[var(--onG)] text-sm font-bold shadow-xs cursor-pointer"
-                  >
-                    <BookOpen className="h-4 w-4" />
-                    <span>الدروس والمذاكرة</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setTab('maps')}
-                    className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg text-muted-foreground hover:text-foreground text-sm font-bold cursor-pointer"
-                  >
-                    <GitFork className="h-4 w-4" />
-                    <span>المشجّرات ({unlockedMindMaps.length})</span>
-                  </button>
-                </div>
-
-                {selectedLessonNo === null && renderWeeklyPlanCard()}
+                {selectedLessonNo === null && (
+                  <div className="grid grid-cols-2 gap-2 rounded-xl bg-muted p-1">
+                    <button
+                      type="button"
+                      onClick={() => setTab('study')}
+                      className="flex min-h-[42px] items-center justify-center gap-1.5 rounded-lg bg-[var(--g)] text-[var(--onG)] text-sm font-bold shadow-xs cursor-pointer"
+                    >
+                      <BookOpen className="h-4 w-4" />
+                      <span>الدروس</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setTab('maps')}
+                      className="flex min-h-[42px] items-center justify-center gap-1.5 rounded-lg text-muted-foreground hover:text-foreground text-sm font-bold cursor-pointer"
+                    >
+                      <GitFork className="h-4 w-4" />
+                      <span>المشجّرات ({unlockedMindMaps.length})</span>
+                    </button>
+                  </div>
+                )}
 
                 {selectedLessonNo === null ? (
-                  <div className="space-y-2.5">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <h2 className="font-heading text-base font-bold">دروس {activeSubject?.name}</h2>
-                      <div className="flex items-center gap-1.5">
-                        <Badge variant="success">{unlockedLessons.length} مفتوح</Badge>
-                        {lockedLessonsCount > 0 && (
-                          <Badge variant="muted">{lockedLessonsCount} مغلق</Badge>
+                  <div className="space-y-3">
+                    {/* Unlocked Lessons ONLY at top */}
+                    {unlockedLessons.length === 0 ? (
+                      <Card>
+                        <CardContent className="py-8 text-center text-xs text-muted-foreground">
+                          لا توجد دروس مفتوحة حالياً في هذه المادة.
+                        </CardContent>
+                      </Card>
+                    ) : (
+                      <div className="space-y-2.5">
+                        {unlockedLessons.map((les) => {
+                          const m = masteryByLesson.find((x) => x.lessonNo === les.lesson_no);
+                          const pct = m?.pct || 0;
+                          const level = getLessonMasteryLevel(pct);
+                          return (
+                            <div
+                              key={les.lesson_no}
+                              className="rounded-2xl border border-border bg-card p-3.5 hover:border-[var(--g)] transition-colors space-y-2.5"
+                            >
+                              <button
+                                type="button"
+                                onClick={() => openStudyLesson(les)}
+                                className="w-full text-right space-y-1.5 cursor-pointer"
+                              >
+                                <div className="flex items-start justify-between gap-2">
+                                  <div className="min-w-0 space-y-0.5">
+                                    <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                                      <span className="font-bold text-[var(--g)]">الدرس {les.lesson_no}</span>
+                                      {les.is_next_prep && (
+                                        <span className="inline-flex items-center gap-0.5 text-[var(--part)] font-bold">
+                                          <Star className="h-3 w-3 fill-current" />
+                                          تحضير
+                                        </span>
+                                      )}
+                                    </div>
+                                    <div className="font-heading text-sm font-bold leading-snug text-foreground">
+                                      {les.name}
+                                    </div>
+                                  </div>
+                                  <Badge variant={level.variant} className="shrink-0">
+                                    {level.label}
+                                  </Badge>
+                                </div>
+                                <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
+                                  <div
+                                    className="h-full rounded-full bg-[var(--g)]"
+                                    style={{ width: `${pct}%` }}
+                                  />
+                                </div>
+                              </button>
+
+                              <div className="flex items-center justify-between gap-2 pt-1">
+                                <button
+                                  type="button"
+                                  onClick={() => openStudyLesson(les)}
+                                  className="text-xs font-bold text-[var(--g)] hover:underline cursor-pointer"
+                                >
+                                  فتح الدرس
+                                </button>
+                                {(m?.count || 0) > 0 && (
+                                  <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="outline"
+                                    onClick={() => startSingleLessonPractice(les)}
+                                  >
+                                    <Brain className="h-3.5 w-3.5" />
+                                    <span>تدرّب ({m?.count})</span>
+                                  </Button>
+                                )}
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+
+                    {/* Auto-Collapsed Locked Lessons Section at Bottom */}
+                    {lockedLessons.length > 0 && (
+                      <div className="rounded-2xl border border-border bg-muted/30">
+                        <button
+                          type="button"
+                          onClick={() => setLockedSectionOpen((v) => !v)}
+                          className="flex min-h-[48px] w-full items-center justify-between gap-2 px-4 py-2.5 text-right text-xs font-bold text-muted-foreground cursor-pointer"
+                        >
+                          <span className="inline-flex items-center gap-2">
+                            <Lock className="h-3.5 w-3.5" />
+                            <span>الدروس القادمة (مغلقة — {lockedLessons.length} درساً)</span>
+                          </span>
+                          {lockedSectionOpen ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+                        </button>
+                        {lockedSectionOpen && (
+                          <div className="divide-y divide-border/70 border-t border-border/70 px-4">
+                            {lockedLessons.map((les) => (
+                              <div
+                                key={les.lesson_no}
+                                className="flex items-center justify-between gap-2 py-2.5 text-xs text-muted-foreground"
+                              >
+                                <span className="truncate">
+                                  الدرس {les.lesson_no}: {les.name}
+                                </span>
+                                <span className="shrink-0 text-[11px]">
+                                  {les.unlock_at ? formatArDate(les.unlock_at) : 'مغلق'}
+                                </span>
+                              </div>
+                            ))}
+                          </div>
                         )}
                       </div>
-                    </div>
-                    {lessons.map((les) => {
-                      const unlocked = isLessonUnlockedNow(les);
-                      const m = masteryByLesson.find((x) => x.lessonNo === les.lesson_no);
-                      const lesQCount = m?.count || 0;
-                      return (
-                        <div
-                          key={les.lesson_no}
-                          className={`rounded-2xl border p-4 transition-all ${
-                            unlocked
-                              ? 'border-border bg-card hover:border-[var(--g)]'
-                              : 'border-border/60 bg-muted/40 opacity-65'
-                          }`}
-                        >
-                          <button
-                            type="button"
-                            disabled={!unlocked}
-                            onClick={() => openStudyLesson(les)}
-                            className={`w-full text-right ${unlocked ? 'cursor-pointer' : 'cursor-not-allowed'}`}
-                          >
-                            <div className="flex items-start justify-between gap-2">
-                              <div className="space-y-1 min-w-0">
-                                <div className="flex flex-wrap items-center gap-1.5">
-                                  <Badge variant={unlocked ? 'default' : 'muted'}>الدرس {les.lesson_no}</Badge>
-                                  {les.is_next_prep && (
-                                    <Badge variant="gold">
-                                      <Star className="h-3 w-3 fill-current" />
-                                      <span>تحضير اللقاء القادم</span>
-                                    </Badge>
-                                  )}
-                                  {!unlocked && (
-                                    <Badge variant="gold">
-                                      <Lock className="h-3 w-3" />
-                                      <span>
-                                        {les.unlock_at ? `يُفتح ${formatArDate(les.unlock_at)}` : 'مغلق حتى يُشرح'}
-                                      </span>
-                                    </Badge>
-                                  )}
-                                </div>
-                                <div className="font-heading text-sm font-bold leading-snug">{les.name}</div>
-                              </div>
-                              {unlocked && (
-                                <Badge variant={(m?.pct || 0) >= 80 ? 'success' : 'muted'}>{m?.pct || 0}%</Badge>
-                              )}
-                            </div>
-                            {unlocked && (
-                              <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-muted">
-                                <div
-                                  className="h-full rounded-full bg-[var(--g)]"
-                                  style={{ width: `${m?.pct || 0}%` }}
-                                />
-                              </div>
-                            )}
-                          </button>
-
-                          {/* Per-lesson isolated actions (Lesson-by-lesson gating) */}
-                          {unlocked && (
-                            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-2.5">
-                              <Button
-                                type="button"
-                                size="sm"
-                                variant="outline"
-                                onClick={() => openStudyLesson(les)}
-                              >
-                                <BookOpen className="h-3.5 w-3.5" />
-                                <span>مذاكرة الدرس</span>
-                              </Button>
-                              <Button
-                                type="button"
-                                size="sm"
-                                disabled={lesQCount === 0}
-                                onClick={() => startSingleLessonPractice(les)}
-                              >
-                                <Brain className="h-3.5 w-3.5" />
-                                <span>تدرّب على أسئلة هذا الدرس فقط ({lesQCount})</span>
-                              </Button>
-                            </div>
-                          )}
-                        </div>
-                      );
-                    })}
+                    )}
                   </div>
                 ) : (
                   (() => {
                     const les = lessons.find((l) => l.lesson_no === selectedLessonNo);
                     if (!les || !unlockedLessonSet.has(les.lesson_no)) return null;
                     const lesItems = studyItems.filter((q) => q.lesson_no === les.lesson_no);
-                    const savedNote = notesMap.get(`${les.subject_id}:${les.lesson_no}`);
+                    const lessonBookUnits = unlockedBookUnits.filter((u) => u.lesson_no === les.lesson_no);
+                    const lessonMindMaps = unlockedMindMaps.filter((m) => m.lesson_no === les.lesson_no);
+                    const lessonPackTrees = (interactivePack?.trees || []).filter(
+                      (t) => t.lesson_no === les.lesson_no || lessonBookUnits.some((u) => u.id === t.unit)
+                    );
                     const orderTypes: QuestionRow['type'][] = ['card', 'cmp', 'dia', 'tf', 'multi', 'ord', 'mcq', 'sc'];
+
+                    const markStep = (step: LessonStepKey) => {
+                      setLessonStepsDone(markLessonStepDone(seat, les.subject_id, les.lesson_no, step));
+                    };
 
                     return (
                       <div className="space-y-4">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
+                        {/* Back + Lesson Title */}
+                        <div className="flex items-center justify-between gap-2">
                           <Button size="sm" variant="outline" onClick={() => setSelectedLessonNo(null)}>
                             كل الدروس
                           </Button>
-                          <Button
-                            size="sm"
-                            disabled={lesItems.length === 0}
-                            onClick={() => startSingleLessonPractice(les)}
-                          >
-                            <Brain className="h-4 w-4" />
-                            <span>تدرّب على أسئلة هذا الدرس فقط ({lesItems.length})</span>
-                          </Button>
+                          <Badge>الدرس {les.lesson_no}</Badge>
                         </div>
 
-                        <Card>
-                          <CardContent className="p-4 space-y-3">
-                            <Badge>الدرس {les.lesson_no}</Badge>
-                            <h2 className="font-heading text-base font-bold leading-snug">{les.name}</h2>
+                        <h2 className="font-heading text-base font-bold leading-snug text-foreground">{les.name}</h2>
 
-                            {/* Audio Library Player (0.75x - 2x + saved position) */}
-                            {les.audio_url && (
-                              <AudioPlayer
-                                src={les.audio_url}
-                                title={`شرح الدرس ${les.lesson_no}`}
-                                initialPos={savedNote?.audio_pos_sec || 0}
-                                onSavePosition={(sec) =>
-                                  void handleSaveLessonNote(les.lesson_no, noteDraft, sec)
-                                }
-                              />
+                        {/* 3-Step Lesson Flow Bar: 1. الشرح/الكتاب -> 2. المشجّرة -> 3. اختبر نفسك */}
+                        <div className="grid grid-cols-3 gap-1.5 rounded-2xl border border-border bg-card p-1.5">
+                          {(
+                            [
+                              { key: 'book' as const, label: 'الشرح والكتاب' },
+                              { key: 'map' as const, label: 'المشجّرة' },
+                              { key: 'practice' as const, label: 'اختبر نفسك' },
+                            ]
+                          ).map((st) => {
+                            const done = lessonStepsDone.has(st.key);
+                            const active = lessonStep === st.key;
+                            return (
+                              <button
+                                key={st.key}
+                                type="button"
+                                onClick={() => {
+                                  if (st.key === 'practice') {
+                                    startSingleLessonPractice(les);
+                                    return;
+                                  }
+                                  setLessonStep(st.key);
+                                  if (st.key === 'map') markStep('map');
+                                }}
+                                className={`flex min-h-[42px] items-center justify-center gap-1 rounded-xl px-2 text-xs font-bold transition-colors cursor-pointer ${
+                                  active
+                                    ? 'bg-[var(--g)] text-[var(--onG)]'
+                                    : 'text-foreground hover:bg-muted'
+                                }`}
+                              >
+                                {done && <Check className="h-3.5 w-3.5 shrink-0" />}
+                                <span className="truncate">{st.label}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
+
+                        {/* STEP 1: Calm Book Page (Slim Dock houses الفهرس | المتن وحده | التسميع | الإثراءات | البحث) */}
+                        {lessonStep === 'book' && (
+                          <div className="space-y-3.5">
+                            {interactivePack && lessonBookUnits.length > 0 && (
+                              <Suspense fallback={<PageSkeleton />}>
+                                <InteractiveLessonReader
+                                  pack={interactivePack}
+                                  subjectId={les.subject_id}
+                                  unlockedLessonNos={unlockedLessonSet}
+                                  lessonNo={les.lesson_no}
+                                  showTashkeel={showTashkeel}
+                                  isStaff={isPreview}
+                                  onUnitCompleted={() => markStep('book')}
+                                />
+                              </Suspense>
                             )}
 
                             {/* Lesson PDF Handout */}
@@ -1546,105 +1616,188 @@ export function StudentApp({
                                 variant="outline"
                                 size="sm"
                                 className="w-full"
-                                onClick={() => void openExternalUrl(les.pdf_url)}
+                                onClick={() => {
+                                  markStep('book');
+                                  void openExternalUrl(les.pdf_url);
+                                }}
                               >
                                 <FileText className="h-4 w-4 text-[var(--g)]" />
-                                <span>تحميل / عرض ملزمة الدرس (PDF)</span>
+                                <span>ملزمة الدرس (PDF)</span>
                               </Button>
                             )}
-                          </CardContent>
-                        </Card>
 
-                        {/* Personal Lesson Notes Notebook */}
-                        <Card>
-                          <CardHeader>
-                            <CardTitle className="flex items-center gap-2 text-sm">
-                              <NotebookPen className="h-4 w-4 text-[var(--gold)]" />
-                              <span>كراسة ملاحظاتي وفوائدي على الدرس</span>
-                            </CardTitle>
-                          </CardHeader>
-                          <CardContent className="space-y-2">
-                            <Textarea
-                              value={noteDraft}
-                              onChange={(e) => setNoteDraft(e.target.value)}
-                              placeholder="دوّن هنا فوائد الدرس أو المسائل التي تريد مراجعتها..."
-                            />
-                            <div className="flex justify-end">
-                              <Button
-                                size="sm"
-                                variant="secondary"
-                                onClick={() => void handleSaveLessonNote(les.lesson_no, noteDraft)}
+                            {/* Collapsible Personal Notes */}
+                            <div className="rounded-2xl border border-border bg-card">
+                              <button
+                                type="button"
+                                onClick={() => setLessonNotesOpen((v) => !v)}
+                                className="flex min-h-[46px] w-full items-center justify-between gap-2 px-4 py-2 text-right text-xs font-bold text-foreground cursor-pointer"
                               >
-                                حفظ الملاحظة
-                              </Button>
+                                <span className="inline-flex items-center gap-2">
+                                  <NotebookPen className="h-4 w-4 text-[var(--gold)]" />
+                                  <span>ملاحظاتي على الدرس</span>
+                                </span>
+                                {lessonNotesOpen ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+                              </button>
+                              {lessonNotesOpen && (
+                                <div className="space-y-2 border-t border-border px-4 py-3">
+                                  <Textarea
+                                    value={noteDraft}
+                                    onChange={(e) => setNoteDraft(e.target.value)}
+                                    placeholder="دوّن فوائدك هنا..."
+                                  />
+                                  <div className="flex justify-end">
+                                    <Button
+                                      size="sm"
+                                      variant="secondary"
+                                      onClick={() => void handleSaveLessonNote(les.lesson_no, noteDraft)}
+                                    >
+                                      حفظ الملاحظة
+                                    </Button>
+                                  </div>
+                                </div>
+                              )}
                             </div>
-                          </CardContent>
-                        </Card>
 
-                        {/* Organized Lesson Facts & Questions */}
-                        {orderTypes.map((t) => {
-                          const group = lesItems
-                            .filter((q) => q.type === t)
-                            .sort((a, b) => questionFreq(b) - questionFreq(a));
-                          if (group.length === 0) return null;
-                          return (
-                            <div key={t} className="space-y-2">
-                              <h3 className="font-heading text-sm font-bold text-[var(--g)]">
-                                {QUESTION_TYPE_AR[t]} ({group.length})
-                              </h3>
-                              {group.map((q) => (
-                                <Card key={q.id}>
-                                  <CardContent className="p-3.5 space-y-2 text-xs">
-                                    <div className="flex items-start justify-between gap-2">
-                                      <div className="font-bold text-sm leading-relaxed text-foreground">
-                                        {q.question}
+                            {/* Lesson Q&A Review Cards (Collapsed by default if Interactive Book is present) */}
+                            {lesItems.length > 0 && (
+                              <div className="space-y-2.5">
+                                {lessonBookUnits.length > 0 ? (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setLessonQaOpen((v) => !v);
+                                      markStep('book');
+                                    }}
+                                    className="flex min-h-[46px] w-full items-center justify-between gap-2 rounded-2xl border border-border bg-card px-4 py-2 text-right text-xs font-bold text-foreground cursor-pointer"
+                                  >
+                                    <span>مراجعة أسئلة الدرس ({lesItems.length})</span>
+                                    {lessonQaOpen ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+                                  </button>
+                                ) : null}
+
+                                {(lessonBookUnits.length === 0 || lessonQaOpen) &&
+                                  orderTypes.map((t) => {
+                                    const group = lesItems
+                                      .filter((q) => q.type === t)
+                                      .sort((a, b) => questionFreq(b) - questionFreq(a));
+                                    if (group.length === 0) return null;
+                                    return (
+                                      <div key={t} className="space-y-2">
+                                        <h3 className="font-heading text-xs font-bold text-[var(--g)]">
+                                          {QUESTION_TYPE_AR[t]} ({group.length})
+                                        </h3>
+                                        {group.map((q) => (
+                                          <Card key={q.id}>
+                                            <CardContent className="p-3.5 space-y-2 text-xs">
+                                              <div className="flex items-start justify-between gap-2">
+                                                <div className="font-bold text-sm leading-relaxed text-foreground">
+                                                  {q.question}
+                                                </div>
+                                                <button
+                                                  type="button"
+                                                  onClick={() => void handleToggleBookmark(q)}
+                                                  className="p-1.5 rounded-lg hover:bg-muted cursor-pointer shrink-0"
+                                                  aria-label="المفضلة"
+                                                >
+                                                  <Bookmark
+                                                    className={`h-4 w-4 ${
+                                                      bookmarkedIds.has(q.id)
+                                                        ? 'fill-[var(--gold)] text-[var(--gold)]'
+                                                        : 'text-muted-foreground'
+                                                    }`}
+                                                  />
+                                                </button>
+                                              </div>
+                                              {q.type === 'dia' && Boolean(q.data_json?.img) && (
+                                                <DiagramImage
+                                                  diagramKey={String(q.data_json.img)}
+                                                  spots={
+                                                    Array.isArray(q.data_json?.spots)
+                                                      ? (q.data_json.spots as { n: number; x: number; y: number; lab: string }[])
+                                                      : undefined
+                                                  }
+                                                  showLabels
+                                                />
+                                              )}
+                                              <div className="rounded-xl bg-muted/60 p-2.5 leading-relaxed text-foreground">
+                                                <span className="font-bold text-[var(--ok)]">الإجابة: </span>
+                                                {q.type === 'tf'
+                                                  ? q.answer === 'خطأ'
+                                                    ? `خطأ — ${q.correction}`
+                                                    : 'صح'
+                                                  : q.type === 'multi' || q.type === 'ord' || q.type === 'sc'
+                                                  ? splitPipes(q.answer).join(' • ')
+                                                  : q.answer}
+                                              </div>
+                                              {q.explanation && (
+                                                <p className="text-muted-foreground leading-relaxed">{q.explanation}</p>
+                                              )}
+                                            </CardContent>
+                                          </Card>
+                                        ))}
                                       </div>
-                                      <button
-                                        type="button"
-                                        onClick={() => void handleToggleBookmark(q)}
-                                        className="p-1.5 rounded-lg hover:bg-muted cursor-pointer shrink-0"
-                                        aria-label="حفظ في المفضلة"
-                                      >
-                                        <Bookmark
-                                          className={`h-4 w-4 ${
-                                            bookmarkedIds.has(q.id)
-                                              ? 'fill-[var(--gold)] text-[var(--gold)]'
-                                              : 'text-muted-foreground'
-                                          }`}
-                                        />
-                                      </button>
-                                    </div>
-                                    {q.is_trap && <Badge variant="gold">فخ متكرر</Badge>}
-                                    {q.type === 'dia' && Boolean(q.data_json?.img) && (
-                                      <DiagramImage
-                                        diagramKey={String(q.data_json.img)}
-                                        spots={
-                                          Array.isArray(q.data_json?.spots)
-                                            ? (q.data_json.spots as { n: number; x: number; y: number; lab: string }[])
-                                            : undefined
-                                        }
-                                        showLabels
-                                      />
-                                    )}
-                                    <div className="rounded-xl bg-muted/60 p-2.5 leading-relaxed text-foreground">
-                                      <span className="font-bold text-[var(--ok)]">الإجابة: </span>
-                                      {q.type === 'tf'
-                                        ? q.answer === 'خطأ'
-                                          ? `خطأ — التصويب: ${q.correction}`
-                                          : 'صح'
-                                        : q.type === 'multi' || q.type === 'ord' || q.type === 'sc'
-                                        ? splitPipes(q.answer).join(' • ')
-                                        : q.answer}
-                                    </div>
-                                    {q.explanation && (
-                                      <p className="text-muted-foreground leading-relaxed">{q.explanation}</p>
-                                    )}
-                                  </CardContent>
-                                </Card>
-                              ))}
-                            </div>
-                          );
-                        })}
+                                    );
+                                  })}
+                              </div>
+                            )}
+
+                            {/* Next step prompt */}
+                            <Button
+                              type="button"
+                              size="lg"
+                              className="w-full"
+                              onClick={() => {
+                                markStep('book');
+                                if (lessonMindMaps.length > 0 || lessonPackTrees.length > 0) {
+                                  setLessonStep('map');
+                                  markStep('map');
+                                } else {
+                                  startSingleLessonPractice(les);
+                                }
+                              }}
+                            >
+                              <span>
+                                {lessonMindMaps.length > 0 || lessonPackTrees.length > 0
+                                  ? 'الانتقال إلى المشجّرة'
+                                  : 'اختبر نفسك في هذا الدرس'}
+                              </span>
+                            </Button>
+                          </div>
+                        )}
+
+                        {/* STEP 2: Lesson Mind Maps (with Recall Mode) */}
+                        {lessonStep === 'map' && (
+                          <div className="space-y-3">
+                            {lessonMindMaps.length === 0 && lessonPackTrees.length === 0 ? (
+                              <Card>
+                                <CardContent className="p-6 text-center space-y-3">
+                                  <GitFork className="mx-auto h-7 w-7 text-muted-foreground" />
+                                  <p className="text-xs text-muted-foreground">لا توجد مشجّرة مخصصة لهذا الدرس بعد.</p>
+                                </CardContent>
+                              </Card>
+                            ) : (
+                              <>
+                                {lessonMindMaps.map((m) => (
+                                  <MindMapViewer key={m.id} tree={m.tree_json} title={m.title} />
+                                ))}
+                                {lessonPackTrees.map((t) => (
+                                  <MindMapViewer key={`pack-${t.id}`} tree={t.root} title={t.title} />
+                                ))}
+                              </>
+                            )}
+                            <Button
+                              type="button"
+                              size="lg"
+                              className="w-full"
+                              disabled={lesItems.length === 0}
+                              onClick={() => startSingleLessonPractice(les)}
+                            >
+                              <Brain className="h-4 w-4" />
+                              <span>اختبر نفسك في هذا الدرس ({lesItems.length})</span>
+                            </Button>
+                          </div>
+                        )}
                       </div>
                     );
                   })()
@@ -1652,325 +1805,291 @@ export function StudentApp({
               </div>
             )}
 
-            {/* ==================== TAB 3: PRACTICE (تدرّب — بوابة بوابة / درس درس) ==================== */}
+            {/* ==================== TAB 3: PRACTICE (تدرّب المبسط) ==================== */}
             {tab === 'practice' && (
               <div className="space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <h2 className="font-heading text-base font-bold">التدريب درساً بدرس (الدروس المفتوحة فقط)</h2>
-                    <p className="text-xs text-muted-foreground">
-                      لا تظهر أبداً أي أسئلة من دروس مغلقة لم تُشرح بعد
-                      {lockedLessonsCount > 0 ? ` (${lockedLessonsCount} درساً مغلقاً محمياً)` : ''}.
-                    </p>
-                  </div>
-                  <Badge variant="success">
-                    {unlockedLessons.length} درس مفتوح • {studyItems.length} سؤال
-                  </Badge>
+                {/* TOP: Strictly 2 Main Action Cards ONLY */}
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                  {/* Card 1: Latest Unlocked Lesson */}
+                  <Card className="border-[var(--g)]/35 bg-[var(--g)]/5">
+                    <CardContent className="p-4 space-y-3">
+                      <div className="space-y-0.5">
+                        <div className="text-xs font-bold text-[var(--g)]">آخر درس مفتوح</div>
+                        <div className="font-heading text-sm font-bold text-foreground truncate">
+                          {latestUnlockedLesson
+                            ? `الدرس ${latestUnlockedLesson.lesson_no}: ${latestUnlockedLesson.name}`
+                            : 'لا توجد دروس مفتوحة بعد'}
+                        </div>
+                      </div>
+                      <Button
+                        size="sm"
+                        className="w-full"
+                        disabled={!latestUnlockedLesson || studyItems.filter((q) => q.lesson_no === latestUnlockedLesson.lesson_no).length === 0}
+                        onClick={() => latestUnlockedLesson && startSingleLessonPractice(latestUnlockedLesson)}
+                      >
+                        <Play className="h-3.5 w-3.5" />
+                        <span>تدرّب على آخر درس</span>
+                      </Button>
+                    </CardContent>
+                  </Card>
+
+                  {/* Card 2: Daily / Comprehensive Short Round (7–10 questions, unlocked lessons ONLY) */}
+                  <Card>
+                    <CardContent className="p-4 space-y-3">
+                      <div className="space-y-0.5">
+                        <div className="text-xs font-bold text-muted-foreground">جولة سريعة</div>
+                        <div className="font-heading text-sm font-bold text-foreground">
+                          المراجعة اليومية والشامل
+                        </div>
+                      </div>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="w-full"
+                        disabled={studyItems.length === 0}
+                        onClick={() => {
+                          const pool =
+                            dailyData.queue.length > 0
+                              ? dailyData.queue.slice(0, SHORT_ROUND_SIZE)
+                              : shuffle(studyItems).slice(0, Math.min(SHORT_ROUND_SIZE, studyItems.length));
+                          startPracticeSession(`المراجعة السريعة — ${activeSubject?.short_name || ''}`, pool);
+                        }}
+                      >
+                        <Sparkles className="h-3.5 w-3.5 text-[var(--gold)]" />
+                        <span>
+                          ابدأ جولة ({Math.min(SHORT_ROUND_SIZE, dailyData.queue.length || studyItems.length)} أسئلة)
+                        </span>
+                      </Button>
+                    </CardContent>
+                  </Card>
                 </div>
 
-                {/* Per-Lesson Isolated Practice List */}
+                {/* MIDDLE: Latest 3 Unlocked Lessons ONLY + Show All Toggle */}
                 <Card>
-                  <CardHeader>
-                    <CardTitle className="flex items-center justify-between text-sm">
-                      <span>تدرّب على كل درس على حدة</span>
-                      <Badge variant="muted">بوابة بوابة</Badge>
-                    </CardTitle>
+                  <CardHeader className="pb-2">
+                    <CardTitle className="text-sm">تدريب حسب الدرس</CardTitle>
                   </CardHeader>
                   <CardContent className="space-y-2">
                     {unlockedLessons.length === 0 ? (
-                      <p className="py-5 text-center text-xs text-muted-foreground">
-                        لا توجد دروس مفتوحة بعد في هذه المادة — بمجرد فتح المعلم لأول درس ستظهر تدريباته هنا.
+                      <p className="py-4 text-center text-xs text-muted-foreground">
+                        لا توجد دروس مفتوحة حالياً.
                       </p>
                     ) : (
-                      unlockedLessons.map((les) => {
-                        const m = masteryByLesson.find((x) => x.lessonNo === les.lesson_no);
-                        const qCount = m?.count || 0;
-                        return (
-                          <div
-                            key={les.lesson_no}
-                            className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 rounded-xl border border-border bg-muted/25 p-3"
-                          >
-                            <div className="min-w-0 flex-1 space-y-1">
-                              <div className="flex flex-wrap items-center gap-1.5">
-                                <Badge variant="default">الدرس {les.lesson_no}</Badge>
-                                <Badge variant={(m?.pct || 0) >= 80 ? 'success' : 'muted'}>
-                                  إتقان {m?.pct || 0}%
-                                </Badge>
-                              </div>
-                              <div className="font-heading text-sm font-bold leading-snug">{les.name}</div>
-                            </div>
-                            <Button
-                              size="sm"
-                              className="w-full sm:w-auto shrink-0"
-                              disabled={qCount === 0}
-                              onClick={() => startSingleLessonPractice(les)}
+                      <>
+                        {(showAllPracticeLessons ? [...unlockedLessons].reverse() : recentThreeUnlocked).map((les) => {
+                          const m = masteryByLesson.find((x) => x.lessonNo === les.lesson_no);
+                          const qCount = m?.count || 0;
+                          const level = getLessonMasteryLevel(m?.pct || 0);
+                          return (
+                            <div
+                              key={les.lesson_no}
+                              className="flex items-center justify-between gap-2.5 rounded-xl border border-border bg-muted/20 px-3 py-2.5"
                             >
-                              <Brain className="h-3.5 w-3.5" />
-                              <span>تدرّب على هذا الدرس فقط ({qCount})</span>
-                            </Button>
-                          </div>
-                        );
-                      })
+                              <div className="min-w-0 flex-1">
+                                <div className="truncate font-heading text-xs font-bold text-foreground">
+                                  الدرس {les.lesson_no}: {les.name}
+                                </div>
+                                <div className="text-[11px] text-muted-foreground">{level.label}</div>
+                              </div>
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                disabled={qCount === 0}
+                                onClick={() => startSingleLessonPractice(les)}
+                              >
+                                تدرّب ({qCount})
+                              </Button>
+                            </div>
+                          );
+                        })}
+
+                        {unlockedLessons.length > 3 && (
+                          <button
+                            type="button"
+                            onClick={() => setShowAllPracticeLessons((v) => !v)}
+                            className="flex min-h-[40px] w-full items-center justify-center gap-1 rounded-xl border border-dashed border-border text-xs font-bold text-[var(--g)] hover:bg-muted/40 cursor-pointer"
+                          >
+                            <span>
+                              {showAllPracticeLessons
+                                ? 'إخفاء باقي الدروس'
+                                : `عرض كل الدروس المفتوحة (${unlockedLessons.length})`}
+                            </span>
+                          </button>
+                        )}
+                      </>
                     )}
                   </CardContent>
                 </Card>
 
-                {/* Scoped Comprehensive Practice (Unlocked Lessons ONLY) */}
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between gap-2">
-                    <h3 className="font-heading text-sm font-bold text-foreground">
-                      التدريب الشامل (على الدروس المفتوحة التي شُرحت فقط — {unlockedLessons.length} درساً)
-                    </h3>
-                  </div>
+                {/* BOTTOM: Collapsible «أوضاع أخرى» Mini-Grid (5 secondary modes) */}
+                <div className="rounded-2xl border border-border bg-card">
+                  <button
+                    type="button"
+                    onClick={() => setOtherModesOpen((v) => !v)}
+                    className="flex min-h-[48px] w-full items-center justify-between gap-2 px-4 py-2.5 text-right text-sm font-bold text-foreground cursor-pointer"
+                  >
+                    <span>أوضاع أخرى</span>
+                    {otherModesOpen ? (
+                      <ChevronUp className="h-4 w-4 text-muted-foreground" />
+                    ) : (
+                      <ChevronDown className="h-4 w-4 text-muted-foreground" />
+                    )}
+                  </button>
 
-                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                    <Card className="border-[var(--g)]/40 bg-[var(--g)]/5 sm:col-span-2">
-                      <CardContent className="p-4 flex flex-wrap items-center justify-between gap-3">
-                        <div>
-                          <div className="font-heading text-sm font-bold text-[var(--g)]">
-                            التدريب الشامل للدروس المفتوحة فقط
-                          </div>
-                          <p className="text-xs text-muted-foreground">
-                            مزيج عشوائي من جميع الدروس التي شُرحت حتى الآن ({studyItems.length} سؤالاً متاحاً)
-                          </p>
-                        </div>
-                        <Button
-                          size="sm"
+                  {otherModesOpen && (
+                    <div className="space-y-3 border-t border-border p-3.5">
+                      <div className="grid grid-cols-2 gap-2">
+                        <button
+                          type="button"
+                          disabled={wrongQuestions.length === 0}
+                          onClick={() =>
+                            startPracticeSession(
+                              'أخطائي السابقة',
+                              shuffle(wrongQuestions).slice(0, SHORT_ROUND_SIZE)
+                            )
+                          }
+                          className="flex min-h-[54px] flex-col justify-center rounded-xl border border-border bg-muted/25 px-3 py-2 text-right hover:border-[var(--g)] disabled:opacity-45 cursor-pointer"
+                        >
+                          <span className="text-xs font-bold text-foreground">أخطائي السابقة</span>
+                          <span className="text-[11px] text-muted-foreground">{wrongQuestions.length} سؤال</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          disabled={bookmarkedStudyItems.length === 0}
+                          onClick={() =>
+                            startPracticeSession('المفضلة', shuffle(bookmarkedStudyItems).slice(0, SHORT_ROUND_SIZE))
+                          }
+                          className="flex min-h-[54px] flex-col justify-center rounded-xl border border-border bg-muted/25 px-3 py-2 text-right hover:border-[var(--gold)] disabled:opacity-45 cursor-pointer"
+                        >
+                          <span className="text-xs font-bold text-foreground">المفضلة</span>
+                          <span className="text-[11px] text-muted-foreground">{bookmarkedStudyItems.length} سؤال</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          disabled={trapStudyItems.length === 0}
+                          onClick={() =>
+                            startPracticeSession('الفخاخ المتكررة', shuffle(trapStudyItems).slice(0, SHORT_ROUND_SIZE))
+                          }
+                          className="flex min-h-[54px] flex-col justify-center rounded-xl border border-border bg-muted/25 px-3 py-2 text-right hover:border-[var(--g)] disabled:opacity-45 cursor-pointer"
+                        >
+                          <span className="text-xs font-bold text-foreground">الفخاخ المتكررة</span>
+                          <span className="text-[11px] text-muted-foreground">{trapStudyItems.length} سؤال</span>
+                        </button>
+
+                        <button
+                          type="button"
                           disabled={studyItems.length === 0}
                           onClick={() =>
                             startPracticeSession(
-                              `التدريب الشامل (الدروس المفتوحة — ${activeSubject?.short_name || ''})`,
-                              shuffle(studyItems).slice(0, Math.min(25, studyItems.length))
+                              'الأكثر تكراراً',
+                              wpick(
+                                studyItems.filter((q) => q.type !== 'sc'),
+                                SHORT_ROUND_SIZE
+                              )
                             )
                           }
+                          className="flex min-h-[54px] flex-col justify-center rounded-xl border border-border bg-muted/25 px-3 py-2 text-right hover:border-[var(--g)] disabled:opacity-45 cursor-pointer"
                         >
-                          <Play className="h-3.5 w-3.5" />
-                          <span>ابدأ الشامل</span>
-                        </Button>
-                      </CardContent>
-                    </Card>
+                          <span className="text-xs font-bold text-foreground">الأكثر تكراراً</span>
+                          <span className="text-[11px] text-muted-foreground">أهم الأسئلة</span>
+                        </button>
 
-                    <Card className="hover:border-[var(--g)] transition-colors">
-                      <CardContent className="p-4 flex items-center justify-between gap-3">
-                        <div>
-                          <div className="font-heading text-sm font-bold">المراجعة اليومية</div>
-                          <p className="text-xs text-muted-foreground">تكرار متباعد ذكي ({dailyData.queue.length} سؤالاً)</p>
-                        </div>
-                        <Button
-                          size="sm"
-                          disabled={dailyData.queue.length === 0}
-                          onClick={() => startPracticeSession('المراجعة اليومية', dailyData.queue)}
+                        <button
+                          type="button"
+                          onClick={() => setCustomOpen((v) => !v)}
+                          className="col-span-2 flex min-h-[46px] items-center justify-between rounded-xl border border-border bg-muted/25 px-3 py-2 text-right hover:border-[var(--g)] cursor-pointer"
                         >
-                          ابدأ
-                        </Button>
-                      </CardContent>
-                    </Card>
-
-                  <Card className="hover:border-[var(--gold)] transition-colors">
-                    <CardContent className="p-4 flex items-center justify-between gap-3">
-                      <div>
-                        <div className="font-heading text-sm font-bold">المفضلة (Bookmarks)</div>
-                        <p className="text-xs text-muted-foreground">
-                          الأسئلة التي حفظتها للمراجعة ({studyItems.filter((q) => bookmarkedIds.has(q.id)).length})
-                        </p>
+                          <span className="text-xs font-bold text-foreground">تدريب مخصص</span>
+                          {customOpen ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+                        </button>
                       </div>
-                      <Button
-                        size="sm"
-                        variant="gold"
-                        disabled={studyItems.filter((q) => bookmarkedIds.has(q.id)).length === 0}
-                        onClick={() =>
-                          startPracticeSession(
-                            'تدريب على الأسئلة المفضلة',
-                            shuffle(studyItems.filter((q) => bookmarkedIds.has(q.id)))
-                          )
-                        }
-                      >
-                        ابدأ
-                      </Button>
-                    </CardContent>
-                  </Card>
 
-                  <Card>
-                    <CardContent className="p-4 flex items-center justify-between gap-3">
-                      <div>
-                        <div className="font-heading text-sm font-bold">الفخاخ المتكررة</div>
-                        <p className="text-xs text-muted-foreground">
-                          تنبيهات المواضع الدقيقة ({studyItems.filter((q) => q.is_trap).length} سؤالاً)
-                        </p>
-                      </div>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        disabled={studyItems.filter((q) => q.is_trap).length === 0}
-                        onClick={() =>
-                          startPracticeSession(
-                            'تدريب الفخاخ المتكررة',
-                            shuffle(studyItems.filter((q) => q.is_trap)).slice(0, 15)
-                          )
-                        }
-                      >
-                        ابدأ
-                      </Button>
-                    </CardContent>
-                  </Card>
-
-                  <Card>
-                    <CardContent className="p-4 flex items-center justify-between gap-3">
-                      <div>
-                        <div className="font-heading text-sm font-bold">الأكثر تكراراً في الامتحانات</div>
-                        <p className="text-xs text-muted-foreground">أهم الأسئلة الموزونة حسب المصادر</p>
-                      </div>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        disabled={studyItems.length === 0}
-                        onClick={() =>
-                          startPracticeSession(
-                            'الأكثر تكراراً',
-                            wpick(
-                              studyItems.filter((q) => q.type !== 'sc'),
-                              15
-                            )
-                          )
-                        }
-                      >
-                        ابدأ
-                      </Button>
-                    </CardContent>
-                  </Card>
-
-                  <Card className="sm:col-span-2">
-                    <CardContent className="p-4 flex items-center justify-between gap-3">
-                      <div>
-                        <div className="font-heading text-sm font-bold">أخطائي السابقة</div>
-                        <p className="text-xs text-muted-foreground">
-                          أسئلة لم تصل فيها للإتقان بعد (
-                          {studyItems.filter((q) => {
-                            const p = progressMap.get(q.id);
-                            return p && p.last_score < 0.8;
-                          }).length}
-                          )
-                        </p>
-                      </div>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        disabled={
-                          studyItems.filter((q) => {
-                            const p = progressMap.get(q.id);
-                            return p && p.last_score < 0.8;
-                          }).length === 0
-                        }
-                        onClick={() =>
-                          startPracticeSession(
-                            'مراجعة أخطائي السابقة',
-                            shuffle(
-                              studyItems.filter((q) => {
-                                const p = progressMap.get(q.id);
-                                return p && p.last_score < 0.8;
-                              })
-                            ).slice(0, 15)
-                          )
-                        }
-                      >
-                        ابدأ
-                      </Button>
-                    </CardContent>
-                  </Card>
-                  </div>
-                </div>
-
-                {/* Custom Practice Builder */}
-                <Card>
-                  <CardHeader>
-                    <CardTitle className="text-sm">تدريب مخصص حسب الدروس</CardTitle>
-                  </CardHeader>
-                  <CardContent className="space-y-3">
-                    <div className="flex flex-wrap gap-1.5">
-                      {lessons
-                        .filter(isLessonUnlockedNow)
-                        .map((l) => {
-                          const on = customLessons.has(l.lesson_no);
-                          return (
-                            <button
-                              key={l.lesson_no}
-                              type="button"
+                      {customOpen && (
+                        <div className="space-y-3 rounded-xl border border-border bg-muted/20 p-3">
+                          <div className="flex flex-wrap gap-1.5">
+                            {unlockedLessons.map((l) => {
+                              const on = customLessons.has(l.lesson_no);
+                              return (
+                                <button
+                                  key={l.lesson_no}
+                                  type="button"
+                                  onClick={() => {
+                                    const next = new Set(customLessons);
+                                    if (on) next.delete(l.lesson_no);
+                                    else next.add(l.lesson_no);
+                                    setCustomLessons(next);
+                                  }}
+                                  className={`rounded-lg border px-2.5 py-1 text-xs font-semibold cursor-pointer ${
+                                    on ? 'border-[var(--g)] bg-[var(--g)] text-white' : 'border-border bg-card'
+                                  }`}
+                                >
+                                  درس {l.lesson_no}
+                                </button>
+                              );
+                            })}
+                          </div>
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="flex gap-1.5">
+                              {[7, 10, 15, 25].map((c) => (
+                                <button
+                                  key={c}
+                                  type="button"
+                                  onClick={() => setCustomCount(c)}
+                                  className={`rounded-lg px-2.5 py-1 text-xs font-bold cursor-pointer ${
+                                    customCount === c ? 'bg-[var(--g)] text-white' : 'bg-muted text-foreground'
+                                  }`}
+                                >
+                                  {c}
+                                </button>
+                              ))}
+                            </div>
+                            <Button
+                              size="sm"
                               onClick={() => {
-                                const next = new Set(customLessons);
-                                if (on) next.delete(l.lesson_no);
-                                else next.add(l.lesson_no);
-                                setCustomLessons(next);
+                                const pool =
+                                  customLessons.size > 0
+                                    ? studyItems.filter((q) => customLessons.has(q.lesson_no))
+                                    : studyItems;
+                                if (pool.length === 0) {
+                                  toast.info('لا توجد أسئلة في النطاق المختار');
+                                  return;
+                                }
+                                startPracticeSession('تدريب مخصص', shuffle(pool).slice(0, customCount));
                               }}
-                              className={`rounded-xl border px-2.5 py-1.5 text-xs font-semibold cursor-pointer ${
-                                on ? 'border-[var(--g)] bg-[var(--g)] text-white' : 'border-border bg-card'
-                              }`}
                             >
-                              درس {l.lesson_no}
-                            </button>
-                          );
-                        })}
+                              ابدأ
+                            </Button>
+                          </div>
+                        </div>
+                      )}
                     </div>
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex gap-1.5">
-                        {[10, 15, 25, 40].map((c) => (
-                          <button
-                            key={c}
-                            type="button"
-                            onClick={() => setCustomCount(c)}
-                            className={`rounded-lg px-2.5 py-1 text-xs font-bold cursor-pointer ${
-                              customCount === c ? 'bg-[var(--g)] text-white' : 'bg-muted text-foreground'
-                            }`}
-                          >
-                            {c}
-                          </button>
-                        ))}
-                      </div>
-                      <Button
-                        size="sm"
-                        onClick={() => {
-                          const pool =
-                            customLessons.size > 0
-                              ? studyItems.filter((q) => customLessons.has(q.lesson_no))
-                              : studyItems;
-                          if (pool.length === 0) {
-                            toast.info('لا توجد أسئلة في النطاق المختار');
-                            return;
-                          }
-                          startPracticeSession('تدريب مخصص', shuffle(pool).slice(0, customCount));
-                        }}
-                      >
-                        ابدأ التدريب المخصص
-                      </Button>
-                    </div>
-                  </CardContent>
-                </Card>
+                  )}
+                </div>
               </div>
             )}
 
-            {/* ==================== TAB 4: MIND MAPS (المشجّرات داخل ذاكر) ==================== */}
+            {/* ==================== TAB 4: MIND MAPS ==================== */}
             {tab === 'maps' && (
               <div className="space-y-4">
                 <div className="grid grid-cols-2 gap-2 rounded-xl bg-muted p-1">
                   <button
                     type="button"
                     onClick={() => setTab('study')}
-                    className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg text-muted-foreground hover:text-foreground text-sm font-bold cursor-pointer"
+                    className="flex min-h-[42px] items-center justify-center gap-1.5 rounded-lg text-muted-foreground hover:text-foreground text-sm font-bold cursor-pointer"
                   >
                     <BookOpen className="h-4 w-4" />
-                    <span>الدروس والمذاكرة</span>
+                    <span>الدروس</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => setTab('maps')}
-                    className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg bg-[var(--g)] text-[var(--onG)] text-sm font-bold shadow-xs cursor-pointer"
+                    className="flex min-h-[42px] items-center justify-center gap-1.5 rounded-lg bg-[var(--g)] text-[var(--onG)] text-sm font-bold shadow-xs cursor-pointer"
                   >
                     <GitFork className="h-4 w-4" />
                     <span>المشجّرات ({unlockedMindMaps.length})</span>
                   </button>
-                </div>
-                <div className="flex items-center justify-between">
-                  <h2 className="font-heading text-base font-bold">المشجّرات الذهنية التفاعلية</h2>
-                  <Badge variant="muted">{unlockedMindMaps.length} مشجّرة</Badge>
                 </div>
 
                 {selectedMapId ? (
@@ -1989,7 +2108,7 @@ export function StudentApp({
                 ) : unlockedMindMaps.length === 0 ? (
                   <Card>
                     <CardContent className="py-10 text-center text-xs text-muted-foreground">
-                      لا توجد مشجرات مفتوحة لهذه المادة حالياً
+                      لا توجد مشجّرات مفتوحة لهذه المادة حالياً
                     </CardContent>
                   </Card>
                 ) : (
@@ -2013,24 +2132,22 @@ export function StudentApp({
               </div>
             )}
 
-            {/* ==================== TAB 5: EXAMS (امتحان) ==================== */}
+            {/* ==================== TAB 5: EXAMS ==================== */}
             {tab === 'exam' && (
               <div className="space-y-4">
                 <div className="flex items-center justify-between">
-                  <h2 className="font-heading text-base font-bold">الامتحانات المؤقتة والتجريبية</h2>
+                  <h2 className="font-heading text-base font-bold">الامتحانات</h2>
                   <Button size="sm" variant="outline" onClick={() => setTab('records')}>
                     <Award className="h-4 w-4 text-[var(--gold)]" />
-                    <span>سجلي وشهادتي</span>
+                    <span>سجلي</span>
                   </Button>
                 </div>
 
-                {/* Timed Exams */}
                 <div className="space-y-2.5">
-                  <h3 className="text-xs font-bold text-muted-foreground">الامتحانات الرسمية المؤقتة</h3>
                   {exams.length === 0 ? (
                     <Card>
                       <CardContent className="py-6 text-center text-xs text-muted-foreground">
-                        لا توجد امتحانات مؤقتة منشورة حالياً
+                        لا توجد امتحانات مؤقتة حالياً
                       </CardContent>
                     </Card>
                   ) : (
@@ -2045,22 +2162,22 @@ export function StudentApp({
                               <div className="flex items-center gap-1.5">
                                 <span className="font-heading text-sm font-bold">{ex.title}</span>
                                 {isDone ? (
-                                  <Badge variant="success">تم التسليم ({att.pct}%)</Badge>
+                                  <Badge variant="success">{att.pct}%</Badge>
                                 ) : expired ? (
-                                  <Badge variant="danger">انتهى الموعد</Badge>
+                                  <Badge variant="danger">انتهى</Badge>
                                 ) : (
                                   <Badge variant="gold">متاح</Badge>
                                 )}
                               </div>
                               <div className="text-[11px] text-muted-foreground">
-                                {ex.question_ids.length} سؤالاً • المدة: {ex.duration_min || 'مفتوحة'} دقيقة
+                                {ex.question_ids.length} سؤالاً • {ex.duration_min || 'مفتوح'} دقيقة
                                 {ex.deadline_at ? ` • حتى ${formatArDate(ex.deadline_at)}` : ''}
                               </div>
                             </div>
 
                             {isDone ? (
                               <Button size="sm" variant="outline" onClick={() => void handleReviewExam(ex)}>
-                                عرض التصحيح
+                                التصحيح
                               </Button>
                             ) : !expired ? (
                               <div className="flex flex-wrap items-center gap-1.5">
@@ -2076,7 +2193,7 @@ export function StudentApp({
                                   </Button>
                                 )}
                                 <Button size="sm" onClick={() => setActiveTimedExam(ex)}>
-                                  {att?.status === 'started' ? 'أكمل الامتحان' : 'ابدأ الامتحان'}
+                                  {att?.status === 'started' ? 'أكمل' : 'ابدأ'}
                                 </Button>
                               </div>
                             ) : null}
@@ -2087,19 +2204,17 @@ export function StudentApp({
                   )}
                 </div>
 
-                {/* Mock Exam Generator */}
                 {activeSubject?.mock_blueprint && (
                   <Card className="border-[var(--g)]/30">
-                    <CardHeader>
-                      <CardTitle className="text-sm">امتحان تجريبي شامل ({activeSubject.short_name})</CardTitle>
-                    </CardHeader>
-                    <CardContent className="space-y-3">
-                      <p className="text-xs text-muted-foreground">
-                        محاكاة كاملة لمواصفات الامتحان النهائي ({activeSubject.mock_blueprint.total} درجة •{' '}
-                        {activeSubject.mock_blueprint.minutes} دقيقة) من الدروس المفتوحة في أي وقت.
-                      </p>
+                    <CardContent className="p-4 flex items-center justify-between gap-3">
+                      <div className="min-w-0">
+                        <div className="font-heading text-sm font-bold">امتحان تجريبي</div>
+                        <div className="text-xs text-muted-foreground">
+                          من الدروس المفتوحة ({activeSubject.mock_blueprint.minutes} دقيقة)
+                        </div>
+                      </div>
                       <Button
-                        className="w-full"
+                        size="sm"
                         variant="outline"
                         disabled={studyItems.length === 0}
                         onClick={() => {
@@ -2107,14 +2222,14 @@ export function StudentApp({
                           const sections = buildMockExamQuestions(studyItems, activeSubject.mock_blueprint);
                           const flat = sections.flatMap((s) => s.items);
                           if (flat.length === 0) {
-                            toast.info('لا توجد أسئلة كافية لبناء امتحان تجريبي');
+                            toast.info('لا توجد أسئلة كافية');
                             return;
                           }
                           startPracticeSession(`امتحان تجريبي — ${activeSubject.short_name}`, flat);
                         }}
                       >
                         <CheckCircle2 className="h-4 w-4 text-[var(--g)]" />
-                        <span>ابدأ امتحاناً تجريبياً الآن</span>
+                        <span>ابدأ</span>
                       </Button>
                     </CardContent>
                   </Card>
@@ -2122,7 +2237,7 @@ export function StudentApp({
               </div>
             )}
 
-            {/* ==================== TAB 5: MESSAGES & GROUPS (الرسائل والمجموعات المنضبط) ==================== */}
+            {/* ==================== TAB 6: MESSAGES (الرسائل — ALWAYS ENABLED) ==================== */}
             {tab === 'teacher' && (
               <Suspense fallback={<PageSkeleton />}>
                 <ControlledChatPanel
@@ -2140,7 +2255,7 @@ export function StudentApp({
               </Suspense>
             )}
 
-            {/* ==================== TAB 7: RECORDS & CERTIFICATE ==================== */}
+            {/* ==================== TAB 7: RECORDS ==================== */}
             {tab === 'records' && (
               <div className="space-y-3">
                 <Button size="sm" variant="outline" onClick={() => setTab('home')}>
@@ -2160,7 +2275,7 @@ export function StudentApp({
               </div>
             )}
 
-            {/* ==================== TAB 8: CLASS COORDINATOR (ONLY IF is_coordinator === true) ==================== */}
+            {/* ==================== TAB 8: COORDINATOR ==================== */}
             {tab === 'coordinator' && isCoordinator && !isPreview && (
               <div className="space-y-3">
                 <Button size="sm" variant="outline" onClick={() => setTab('home')}>
@@ -2180,52 +2295,77 @@ export function StudentApp({
         )}
       </main>
 
-      {/* Fixed Safe-Area Bottom Navigation Bar (hidden during PracticeSession & TimedExamRunner to avoid blocking taps) */}
-      {!activePractice && !activeTimedExam && (
-      <nav
-        aria-label="التنقل الرئيسي للطالب"
-        className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card/95 backdrop-blur-md safe-bottom no-print"
-      >
-        <div className="mx-auto grid max-w-4xl grid-cols-5">
-          {navItems.map((item) => {
-            const Icon = item.icon;
-            const active =
-              tab === item.id ||
-              (item.id === 'study' && tab === 'maps') ||
-              (item.id === 'home' && (tab === 'records' || tab === 'coordinator'));
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => {
-                  setActivePractice(null);
-                  setTab(item.id);
-                }}
-                className={`flex min-h-[60px] flex-col items-center justify-center gap-1 px-1 py-1.5 text-xs font-bold transition-colors cursor-pointer ${
-                  active ? 'text-[var(--g)]' : 'text-muted-foreground hover:text-foreground'
-                }`}
-              >
-                <span
-                  className={`flex h-7 w-12 items-center justify-center rounded-full transition-colors ${
-                    active ? 'bg-[var(--g)]/15' : ''
+      {/* Bottom Navigation Bar (hidden during Focus Mode Practice & Timed Exam; «الرسائل» ALWAYS preserved!) */}
+      {!inFocusMode && !activeTimedExam && (
+        <nav
+          aria-label="التنقل الرئيسي للطالب"
+          className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card/95 backdrop-blur-md safe-bottom no-print"
+        >
+          <div className="mx-auto grid max-w-4xl grid-cols-5">
+            {navItems.map((item) => {
+              const Icon = item.icon;
+              const active =
+                tab === item.id ||
+                (item.id === 'study' && tab === 'maps') ||
+                (item.id === 'home' && (tab === 'records' || tab === 'coordinator'));
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => {
+                    setActivePractice(null);
+                    setTab(item.id);
+                  }}
+                  className={`flex min-h-[60px] flex-col items-center justify-center gap-1 px-1 py-1.5 text-xs font-bold transition-colors cursor-pointer ${
+                    active ? 'text-[var(--g)]' : 'text-muted-foreground hover:text-foreground'
                   }`}
                 >
-                  <Icon className="h-5 w-5" strokeWidth={1.9} />
-                </span>
-                <span className="truncate">{item.label}</span>
-              </button>
-            );
-          })}
-        </div>
-      </nav>
+                  <span
+                    className={`flex h-7 w-12 items-center justify-center rounded-full transition-colors ${
+                      active ? 'bg-[var(--g)]/15' : ''
+                    }`}
+                  >
+                    <Icon className="h-5 w-5" strokeWidth={1.9} />
+                  </span>
+                  <span className="truncate">{item.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </nav>
       )}
 
-      {/* Subject Switcher Bottom Sheet */}
+      {/* Lazy Progress Sheet («تقدّمي»: Mastery Curve + Badges + Leaderboard) */}
+      {progressSheetOpen && (
+        <Suspense fallback={null}>
+          <StudentProgressSheet
+            open={progressSheetOpen}
+            onOpenChange={setProgressSheetOpen}
+            subjectName={activeSubject?.name || ''}
+            subjectKind={activeSubject?.kind}
+            masteryByLesson={masteryByLesson}
+            goalPct={Math.round((activeSubject?.mastery_goal || 0.8) * 100)}
+            badges={badges}
+            leaderboard={leaderboard}
+          />
+        </Suspense>
+      )}
+
+      {/* Upgraded Subject Switcher Modal (shows Unlocked Lessons Count + Mastery % per Subject) */}
       <Dialog open={switcherOpen} onOpenChange={setSwitcherOpen}>
-        <DialogContent sheet title="اختر المادة الدراسية" description={`مواد ${classNameAr} المفعّلة حالياً`}>
+        <DialogContent sheet title="اختر المادة" description={classNameAr}>
           <div className="space-y-2">
             {subjects.map((sub) => {
               const selected = sub.subject_id === activeSubjectId;
+              const subUnlockedCount =
+                sub.subject_id === activeSubjectId
+                  ? unlockedLessons.length
+                  : classLessons.filter((l) => l.subject_id === sub.subject_id && isLessonUnlockedNow(l)).length;
+              const subPct =
+                sub.subject_id === activeSubjectId
+                  ? overallPct
+                  : subjectMasterySummary.get(sub.subject_id) ?? 0;
+
               return (
                 <button
                   key={sub.subject_id}
@@ -2234,19 +2374,21 @@ export function StudentApp({
                     setActiveSubjectId(sub.subject_id);
                     setSwitcherOpen(false);
                   }}
-                  className={`flex w-full items-center justify-between rounded-2xl border p-3.5 text-right transition-colors cursor-pointer ${
+                  className={`flex w-full items-center justify-between gap-2 rounded-2xl border p-3.5 text-right transition-colors cursor-pointer ${
                     selected
                       ? 'border-[var(--g)] bg-[var(--g)]/10 font-bold'
                       : 'border-border bg-card hover:bg-muted/60'
                   }`}
                 >
-                  <div>
-                    <div className="font-heading text-sm font-bold">{sub.name}</div>
+                  <div className="min-w-0">
+                    <div className="font-heading text-sm font-bold truncate">{sub.name}</div>
                     <div className="mt-0.5 text-[11px] text-muted-foreground">
-                      {sub.kind} • الفصل {sub.term}
+                      {subUnlockedCount} درس مفتوح • إتقان {subPct}%
                     </div>
                   </div>
-                  {selected && <Badge variant="solid">الحالية</Badge>}
+                  <Badge variant={selected ? 'solid' : 'muted'} className="shrink-0 tabular-nums">
+                    {subPct}%
+                  </Badge>
                 </button>
               );
             })}
@@ -2256,10 +2398,7 @@ export function StudentApp({
 
       {/* Exam Review Modal */}
       <Dialog open={Boolean(reviewExamData)} onOpenChange={(v) => !v && setReviewExamData(null)}>
-        <DialogContent
-          title={`التصحيح النموذجي — ${reviewExamData?.exam.title || ''}`}
-          className="max-w-2xl"
-        >
+        <DialogContent title={`التصحيح — ${reviewExamData?.exam.title || ''}`} className="max-w-2xl">
           {reviewExamData && (
             <div className="space-y-2.5">
               {reviewExamData.items.map((q, i) => (
@@ -2273,7 +2412,7 @@ export function StudentApp({
                     </Badge>
                   </div>
                   <div className="text-[var(--ok)] font-semibold">
-                    الإجابة النموذجية: {q.correction || q.answer}
+                    الإجابة: {q.correction || q.answer}
                   </div>
                   {q.explanation && <div className="text-muted-foreground">{q.explanation}</div>}
                 </div>

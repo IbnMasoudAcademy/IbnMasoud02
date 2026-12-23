@@ -902,6 +902,57 @@ Deno.serve(async (req: Request) => {
       });
     }
 
+    if (action === 'save_interactive_pack') {
+      const subjectId = String(body.subject_id || '').trim();
+      const packPath = String(body.pack_path || '').trim();
+      if (!subjectId || !packPath) {
+        return json({ ok: false, msg: 'معرّف المادة ومسار الحزمة مطلوبان' }, 400);
+      }
+      if (ctx.role === 'assistant') {
+        return json({ ok: false, msg: 'هذا الإجراء متاح للمالك والمشرف والمعلم المسند فقط' }, 403);
+      }
+      if (!(await canAccessSubject(admin, ctx, subjectId))) {
+        return json({ ok: false, msg: 'لا تملك صلاحية على هذه المادة' }, 403);
+      }
+      if (
+        !packPath.startsWith(`${subjectId}/`) ||
+        !packPath.endsWith('.json') ||
+        packPath.includes('..') ||
+        !/^[a-zA-Z0-9_./-]+$/.test(packPath)
+      ) {
+        return json({ ok: false, msg: 'مسار حزمة JSON غير صالح' }, 400);
+      }
+
+      const { data: subRow, error: subErr } = await admin
+        .from('subjects')
+        .select('interactive_pack_version')
+        .eq('subject_id', subjectId)
+        .single();
+      if (subErr) throw subErr;
+
+      const nextVersion = Number(subRow?.interactive_pack_version || 0) + 1;
+      const { error: updErr } = await admin
+        .from('subjects')
+        .update({
+          interactive_pack_path: packPath,
+          interactive_pack_version: nextVersion,
+        })
+        .eq('subject_id', subjectId);
+      if (updErr) throw updErr;
+
+      await writeAudit(admin, ctx, 'save_interactive_pack', 'subject', subjectId, {
+        pack_path: packPath,
+        version: nextVersion,
+      });
+
+      return json({
+        ok: true,
+        subject_id: subjectId,
+        interactive_pack_path: packPath,
+        interactive_pack_version: nextVersion,
+      });
+    }
+
     // -------------------------------------------------------------------------
     // 6) QUESTIONS, RESERVE PROMOTION, EXCEL IMPORT, MIND MAPS
     // -------------------------------------------------------------------------

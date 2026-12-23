@@ -1,6 +1,6 @@
 {
   "name": "ibn-masoud-academy",
-  "version": "4.3.1",
+  "version": "4.3.2",
   "private": true,
   "type": "module",
   "description": "منصة أكاديمية ابن مسعود للعلوم الشرعية — React + TypeScript + Tailwind + Shadcn + Magic UI + Supabase + Capacitor",

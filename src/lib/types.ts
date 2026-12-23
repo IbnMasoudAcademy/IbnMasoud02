@@ -52,6 +52,8 @@ export interface SubjectRow {
   book_url: string;
   youtube_playlist_url?: string;
   notebooklm_url?: string;
+  interactive_pack_path?: string;
+  interactive_pack_version?: number;
   sort_order: number;
 }
 
@@ -71,6 +73,8 @@ export interface LessonRow {
 
 export interface TreeNode {
   t: string;
+  d?: string;
+  k?: string;
   p?: string[];
   c?: TreeNode[];
 }

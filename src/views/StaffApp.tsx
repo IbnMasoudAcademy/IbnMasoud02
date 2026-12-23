@@ -85,9 +85,13 @@ interface StaffAppProps {
   onToggleTheme: () => void;
   fontSize: FontSizeKey;
   onCycleFontSize: () => void;
+  showTashkeel?: boolean;
+  dailyGoal?: number;
   onOpenSettings?: () => void;
   onLogout: () => void;
   onTimedExamActiveChange?: (active: boolean) => void;
+  onPracticeActiveChange?: (active: boolean) => void;
+  onHomeScreenChange?: (onHome: boolean) => void;
 }
 
 export function StaffApp({
@@ -97,9 +101,13 @@ export function StaffApp({
   onToggleTheme,
   fontSize,
   onCycleFontSize,
+  showTashkeel = true,
+  dailyGoal,
   onOpenSettings,
   onLogout,
   onTimedExamActiveChange,
+  onPracticeActiveChange,
+  onHomeScreenChange,
 }: StaffAppProps) {
   const isSupervisorOrAdmin = ['owner', 'general_supervisor', 'class_supervisor'].includes(profile.role);
 
@@ -336,6 +344,12 @@ export function StaffApp({
     !previewStudentMode
   );
 
+  // Inform App.tsx when Staff is on Home screen so OTA banner appears ONLY on Home
+  useEffect(() => {
+    if (previewStudentMode) return;
+    onHomeScreenChange?.(tab === 'home');
+  }, [tab, previewStudentMode, onHomeScreenChange]);
+
   // Student status helpers
   const getStudentStatus = (st: StudentRow): 'active' | 'never' | 'stale' | 'inactive' => {
     if (!st.is_active) return 'inactive';
@@ -493,9 +507,13 @@ export function StaffApp({
           onToggleTheme={onToggleTheme}
           fontSize={fontSize}
           onCycleFontSize={onCycleFontSize}
+          showTashkeel={showTashkeel}
+          dailyGoal={dailyGoal}
           onOpenSettings={onOpenSettings}
           onLogout={onLogout}
           onTimedExamActiveChange={onTimedExamActiveChange}
+          onPracticeActiveChange={onPracticeActiveChange}
+          onHomeScreenChange={onHomeScreenChange}
         />
       </Suspense>
     );
@@ -576,12 +594,15 @@ export function StaffApp({
         open={toolsOpen}
         onOpenChange={setToolsOpen}
         roleKind="staff"
+        theme={theme}
+        onToggleTheme={onToggleTheme}
         activeSubject={activeSubject}
         activeClassId={activeClassId}
         activeClassName={activeClassName}
         onOpenPreviewStudent={() => setPreviewStudentMode(true)}
         onOpenRemindBrothers={() => setTab('remind')}
         onOpenSettings={onOpenSettings}
+        onLogout={onLogout}
       />
 
       <main className="mx-auto max-w-5xl px-3.5 sm:px-5 pt-4 app-pb">

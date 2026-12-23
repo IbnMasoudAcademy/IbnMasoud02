@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ims-academy-v42-shell';
+const CACHE_NAME = 'ims-academy-v43-shell';
 const SHELL_URLS = [
   './',
   './index.html',
