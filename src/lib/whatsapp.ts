@@ -38,6 +38,34 @@ export function getCachedPublicAppUrl(): string {
 }
 
 /**
+ * Builds a pre-filled login URL (`?seat=` or `?code=`) for frictionless entry.
+ * SECURITY: NEVER includes PIN/password in query parameters.
+ */
+export function buildPreFilledLoginUrl(
+  accountType: 'student' | 'staff',
+  code: string | number,
+  baseUrl?: string | null
+): string {
+  const base = resolvePublicAppUrl(baseUrl || cachedPublicAppUrl);
+  const cleanCode = String(code ?? '').trim();
+  if (!cleanCode) return base;
+  const param = accountType === 'staff' ? 'code' : 'seat';
+  const sep = base.includes('?') ? '&' : '?';
+  return `${base}${sep}${param}=${encodeURIComponent(cleanCode)}`;
+}
+
+/**
+ * Builds a direct class registration link (`?register=<class_id>`).
+ */
+export function buildDirectRegistrationUrl(classId: string, baseUrl?: string | null): string {
+  const base = resolvePublicAppUrl(baseUrl || cachedPublicAppUrl);
+  const cleanClass = String(classId ?? '').trim();
+  if (!cleanClass) return base;
+  const sep = base.includes('?') ? '&' : '?';
+  return `${base}${sep}register=${encodeURIComponent(cleanClass)}`;
+}
+
+/**
  * Converts any valid Egyptian or international E.164 phone into bare digits for `https://wa.me/{digits}`.
  */
 export function waNum(phone: string): string {
@@ -93,8 +121,13 @@ export function buildWaMessage(
   const course = ctx.courseName || 'أكاديمية ابن مسعود';
 
   switch (key) {
-    case 'login':
-      return `السلام عليكم يا ${first}،\nهذه بيانات دخولك على تطبيق ${appTitle}:\nالرابط: ${appUrl}\n${ctx.codeLabel || 'رقم الجلوس'}: ${ctx.seat}\nالرقم السري: ${ctx.pin}\nاحتفظ بالرقم السري لنفسك ولا تعطه لأحد.\n\n${sign}`;
+    case 'login': {
+      const isStaffLogin = Boolean(ctx.codeLabel && ctx.codeLabel !== 'رقم الجلوس');
+      const directLoginUrl = ctx.seat
+        ? buildPreFilledLoginUrl(isStaffLogin ? 'staff' : 'student', ctx.seat, appUrl)
+        : appUrl;
+      return `السلام عليكم يا ${first}،\nهذه بيانات دخولك على تطبيق ${appTitle}:\nرابط الدخول السريع: ${directLoginUrl}\n${ctx.codeLabel || 'رقم الجلوس'}: ${ctx.seat}\nالرقم السري: ${ctx.pin}\nاحتفظ بالرقم السري لنفسك ولا تعطه لأحد.\n\n${sign}`;
+    }
     case 'remind':
       return `السلام عليكم يا ${first}،\nتذكير بمراجعة مادة ${course} على تطبيق ${appTitle}.\nنسبة إتقانك الحالية: ${ctx.overall ?? 0}% — وتكفيك ربع ساعة يومياً للمداومة.\nرابط التطبيق: ${appUrl}\nرقم الجلوس: ${ctx.seat}\n\n${sign}`;
     case 'result':

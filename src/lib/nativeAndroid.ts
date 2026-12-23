@@ -5,29 +5,132 @@ import { StatusBar, Style } from '@capacitor/status-bar';
 import { Keyboard } from '@capacitor/keyboard';
 import { LocalNotifications } from '@capacitor/local-notifications';
 import { toast } from 'sonner';
-import type { ThemeMode } from './theme';
+import { getThemeStatusBarColor, type ThemeMode, type ThemeStyle } from './theme';
 
 const STUDY_REMINDER_NOTIF_ID = 41001;
 const STUDY_REMINDER_PREF_KEY = 'ims_v4_daily_local_notif';
+const STUDY_REMINDER_HOUR_KEY = 'ims_v4_daily_local_notif_hour';
+
+/**
+ * Measures the actual rendered CSS `env(safe-area-inset-top)` in pixels.
+ */
+function measureCssSafeAreaTop(): number {
+  if (typeof document === 'undefined' || !document.body) return 0;
+  try {
+    const probe = document.createElement('div');
+    probe.style.cssText =
+      'position:fixed;top:0;left:0;width:0;height:0;visibility:hidden;pointer-events:none;padding-top:env(safe-area-inset-top, 0px);';
+    document.body.appendChild(probe);
+    const px = parseFloat(window.getComputedStyle(probe).paddingTop) || 0;
+    probe.remove();
+    return Number.isFinite(px) && px > 0 ? px : 0;
+  } catch {
+    return 0;
+  }
+}
+
+function getAndroidMajorVersion(): number {
+  if (typeof navigator === 'undefined') return 0;
+  const m = /Android\s+(\d+)/i.exec(navigator.userAgent || '');
+  return m ? Number(m[1]) || 0 : 0;
+}
+
+/**
+ * Dynamically computes `--native-status-bar-inset` to guarantee TopAppBar & LoginView never collide
+ * with the system status bar on Android 14/15 Edge-to-Edge WebViews where `env(safe-area-inset-top)`
+ * may report `0px`. Sets `0px` on web browsers or whenever native `env(safe-area-inset-top)` already works.
+ */
+export async function refreshNativeSafeAreaInset(): Promise<number> {
+  if (typeof document === 'undefined') return 0;
+  const root = document.documentElement;
+
+  if (!Capacitor.isNativePlatform()) {
+    root.style.setProperty('--native-status-bar-inset', '0px');
+    return 0;
+  }
+
+  const measuredCssTop = measureCssSafeAreaTop();
+  if (measuredCssTop >= 8) {
+    // OS/WebView already reports accurate env(safe-area-inset-top) — never double-pad
+    root.style.setProperty('--native-status-bar-inset', '0px');
+    return measuredCssTop;
+  }
+
+  if (Capacitor.getPlatform() !== 'android') {
+    root.style.setProperty('--native-status-bar-inset', '0px');
+    return 0;
+  }
+
+  let overlays = false;
+  let visible = true;
+  try {
+    const info = await StatusBar.getInfo();
+    overlays = Boolean(info?.overlays);
+    visible = info?.visible !== false;
+  } catch {
+    // ignore if StatusBar.getInfo unavailable
+  }
+
+  if (!visible) {
+    root.style.setProperty('--native-status-bar-inset', '0px');
+    return 0;
+  }
+
+  const androidMajor = getAndroidMajorVersion();
+  const screenH = typeof window !== 'undefined' ? window.screen?.height || 0 : 0;
+  const innerH = typeof window !== 'undefined' ? window.innerHeight || 0 : 0;
+
+  let fallbackInset = 0;
+  if (overlays || androidMajor >= 15) {
+    // Android 15 (targetSdk 35) enforces Edge-to-Edge even when overlay:false is requested
+    fallbackInset = 32;
+  } else if (androidMajor === 14 || (screenH > 0 && innerH >= screenH - 12)) {
+    // Android 14 OEM skins (HyperOS/OneUI/ColorOS) or fullscreen WebView where env(safe-area-inset-top) === 0
+    fallbackInset = 28;
+  }
+
+  root.style.setProperty('--native-status-bar-inset', `${fallbackInset}px`);
+  return fallbackInset;
+}
+
+export function initNativeSafeAreaInset(): () => void {
+  if (typeof window === 'undefined') return () => undefined;
+  void refreshNativeSafeAreaInset();
+  const timer = window.setTimeout(() => {
+    void refreshNativeSafeAreaInset();
+  }, 350);
+
+  const onResize = () => {
+    void refreshNativeSafeAreaInset();
+  };
+  window.addEventListener('resize', onResize);
+  window.addEventListener('orientationchange', onResize);
+
+  return () => {
+    window.clearTimeout(timer);
+    window.removeEventListener('resize', onResize);
+    window.removeEventListener('orientationchange', onResize);
+  };
+}
 
 /**
  * Syncs Android StatusBar background color, icon contrast style,
- * and disables WebView overlay so top bars never collide with system icons.
+ * disables WebView overlay, and refreshes `--native-status-bar-inset`.
  */
-export async function syncNativeStatusBar(theme: ThemeMode): Promise<void> {
+export async function syncNativeStatusBar(
+  mode: ThemeMode,
+  style: ThemeStyle = 'heritage'
+): Promise<void> {
   if (!Capacitor.isNativePlatform()) return;
   try {
     await StatusBar.setOverlaysWebView({ overlay: false });
-    if (theme === 'dark') {
-      await StatusBar.setBackgroundColor({ color: '#0C1310' });
-      await StatusBar.setStyle({ style: Style.Dark });
-    } else {
-      await StatusBar.setBackgroundColor({ color: '#FAFBF9' });
-      await StatusBar.setStyle({ style: Style.Light });
-    }
+    const color = getThemeStatusBarColor(mode, style);
+    await StatusBar.setBackgroundColor({ color });
+    await StatusBar.setStyle({ style: mode === 'dark' ? Style.Dark : Style.Light });
   } catch {
     // Ignore on platforms where StatusBar API is unavailable
   }
+  await refreshNativeSafeAreaInset();
 }
 
 /**
@@ -172,6 +275,16 @@ export function isDailyStudyReminderEnabled(): boolean {
   }
 }
 
+export function getDailyStudyReminderHour(): number {
+  try {
+    const raw = Number(localStorage.getItem(STUDY_REMINDER_HOUR_KEY));
+    if (Number.isInteger(raw) && raw >= 5 && raw <= 23) return raw;
+  } catch {
+    // ignore
+  }
+  return 20;
+}
+
 export async function requestLocalNotificationPermission(): Promise<boolean> {
   if (!Capacitor.isNativePlatform()) return false;
   try {
@@ -184,7 +297,24 @@ export async function requestLocalNotificationPermission(): Promise<boolean> {
   }
 }
 
-export async function toggleDailyStudyReminder(enable: boolean, hour = 20, minute = 0): Promise<boolean> {
+function formatArabicHour(hour: number): string {
+  const h12 = hour % 12 || 12;
+  const period = hour >= 12 ? 'مساءً' : 'صباحاً';
+  return `${h12}:00 ${period}`;
+}
+
+export async function toggleDailyStudyReminder(
+  enable: boolean,
+  hour = getDailyStudyReminderHour(),
+  minute = 0
+): Promise<boolean> {
+  const safeHour = Math.min(23, Math.max(5, Math.floor(hour)));
+  try {
+    localStorage.setItem(STUDY_REMINDER_HOUR_KEY, String(safeHour));
+  } catch {
+    // ignore
+  }
+
   if (!Capacitor.isNativePlatform()) {
     toast.info('تذكيرات الإشعارات المحلية متاحة داخل تطبيق الأندرويد المثبّت');
     return false;
@@ -212,7 +342,7 @@ export async function toggleDailyStudyReminder(enable: boolean, hour = 20, minut
           title: 'تذكير المراجعة اليومية — أكاديمية ابن مسعود',
           body: 'خصّص 15 دقيقة الآن لمراجعة دروسك والحفاظ على سلسلة المداومة 🌿',
           schedule: {
-            on: { hour, minute },
+            on: { hour: safeHour, minute },
             repeats: true,
             allowWhileIdle: true,
           },
@@ -220,7 +350,7 @@ export async function toggleDailyStudyReminder(enable: boolean, hour = 20, minut
       ],
     });
     localStorage.setItem(STUDY_REMINDER_PREF_KEY, '1');
-    toast.success('تم تفعيل تذكير المراجعة اليومي الساعة 8:00 مساءً');
+    toast.success(`تم تفعيل تذكير المراجعة اليومي الساعة ${formatArabicHour(safeHour)}`);
     return true;
   } catch {
     toast.error('تعذّر جدولة الإشعار المحلي على الجهاز');

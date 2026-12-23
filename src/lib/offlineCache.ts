@@ -123,3 +123,33 @@ export async function removeOfflineSyncItems(ids: string[]): Promise<void> {
 export function buildProgressSyncId(row: StudentProgressRow): string {
   return `prog:${row.seat}:${row.question_id}`;
 }
+
+async function idbClearStore(storeName: string): Promise<void> {
+  try {
+    const db = await openDb();
+    await new Promise<void>((resolve) => {
+      const tx = db.transaction(storeName, 'readwrite');
+      tx.objectStore(storeName).clear();
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => resolve();
+    });
+  } catch {
+    // ignore
+  }
+}
+
+/**
+ * Clears cached lessons/questions/diagrams safely WITHOUT touching the pending offline sync queue
+ * or active exam local drafts.
+ */
+export async function clearLessonOfflineCache(): Promise<void> {
+  await Promise.all([idbClearStore('kv'), idbClearStore('diagrams')]);
+}
+
+/**
+ * Wipes all cached offline data (including pending sync queue) — used ONLY when the server
+ * explicitly disables/bans the account.
+ */
+export async function clearAllOfflineCache(): Promise<void> {
+  await Promise.all([idbClearStore('kv'), idbClearStore('diagrams'), idbClearStore('sync_queue')]);
+}

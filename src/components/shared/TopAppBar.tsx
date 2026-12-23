@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { Bell, ChevronDown, Eye, LogOut, Moon, Sun, WifiOff } from 'lucide-react';
-import { FONT_LABEL_AR, type FontSizeKey, type ThemeMode } from '@/lib/theme';
+import { Bell, ChevronDown, Eye, LogOut, Moon, Settings, Sun, WifiOff, Wrench } from 'lucide-react';
+import type { FontSizeKey, ThemeMode } from '@/lib/theme';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 
@@ -10,10 +10,12 @@ interface TopAppBarProps {
   onOpenSwitcher?: () => void;
   theme: ThemeMode;
   onToggleTheme: () => void;
-  fontSize: FontSizeKey;
-  onCycleFontSize: () => void;
+  fontSize?: FontSizeKey;
+  onCycleFontSize?: () => void;
   unreadCount: number;
   onOpenNotifications: () => void;
+  onOpenTools?: () => void;
+  onOpenSettings?: () => void;
   syncState?: 'saved' | 'pending' | 'offline';
   pendingCount?: number;
   previewBadge?: boolean;
@@ -27,10 +29,10 @@ export function TopAppBar({
   onOpenSwitcher,
   theme,
   onToggleTheme,
-  fontSize,
-  onCycleFontSize,
   unreadCount,
   onOpenNotifications,
+  onOpenTools,
+  onOpenSettings,
   syncState = 'saved',
   pendingCount = 0,
   previewBadge = false,
@@ -38,7 +40,6 @@ export function TopAppBar({
   onLogout,
 }: TopAppBarProps) {
   const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
-  const fontLabel = FONT_LABEL_AR[fontSize];
 
   return (
     <>
@@ -61,7 +62,7 @@ export function TopAppBar({
           </div>
         )}
 
-        <div className="mx-auto flex min-h-[60px] max-w-5xl items-center justify-between gap-2 px-2 sm:px-4">
+        <div className="mx-auto flex min-h-[60px] max-w-5xl items-center justify-between gap-1.5 sm:gap-2 px-2 sm:px-4">
           {/* Brand + Subject/Class Switcher */}
           <div className="flex flex-1 items-center gap-1.5 sm:gap-2 min-w-0">
             <img
@@ -69,38 +70,40 @@ export function TopAppBar({
               alt="أكاديمية ابن مسعود"
               width={36}
               height={36}
-              className="h-9 w-9 sm:h-9.5 sm:w-9.5 shrink-0 rounded-xl border border-border bg-white p-0.5 object-contain"
+              className="h-8.5 w-8.5 sm:h-9.5 sm:w-9.5 shrink-0 rounded-xl border border-border bg-white p-0.5 object-contain"
             />
             <div className="min-w-0 flex-1">
               {onOpenSwitcher && switcherLabel ? (
                 <button
                   type="button"
                   onClick={onOpenSwitcher}
-                  className="flex min-h-[44px] max-w-full sm:max-w-[270px] items-center gap-1 rounded-xl border border-border bg-muted/70 px-2 sm:px-3 py-1.5 text-sm font-bold text-foreground hover:bg-muted transition-colors cursor-pointer"
+                  className="flex min-h-[44px] max-w-full sm:max-w-[270px] items-center gap-1 rounded-xl border border-border bg-muted/70 px-2 sm:px-3 py-1.5 text-xs sm:text-sm font-bold text-foreground hover:bg-muted transition-colors cursor-pointer"
                   title="تبديل المادة / الفرقة"
                 >
                   <span className="truncate">{switcherLabel}</span>
                   <ChevronDown className="h-4 w-4 shrink-0 text-[var(--g)]" strokeWidth={1.9} />
                 </button>
               ) : (
-                <span className="block truncate font-heading text-base font-bold text-foreground">{title}</span>
+                <span className="block truncate font-heading text-sm sm:text-base font-bold text-foreground">
+                  {title}
+                </span>
               )}
             </div>
           </div>
 
-          {/* Utility Controls — WCAG 2.5.8 >= 44x44px tap targets + 8px gap */}
-          <div className="flex items-center gap-2 shrink-0">
+          {/* Compact Utility Controls — WCAG 2.5.8 >= 44x44px tap targets */}
+          <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
             {syncState === 'offline' ? (
               <span
-                className="inline-flex items-center gap-1 rounded-full bg-[var(--nobg)] px-2.5 py-1 text-xs font-bold text-[var(--no)]"
+                className="inline-flex items-center gap-1 rounded-full bg-[var(--nobg)] px-2 py-1 text-[11px] font-bold text-[var(--no)]"
                 title="العمل دون إنترنت"
               >
                 <WifiOff className="h-3.5 w-3.5" strokeWidth={1.9} />
-                <span className="hidden sm:inline">غير متصل</span>
+                <span className="hidden md:inline">غير متصل</span>
               </span>
             ) : syncState === 'pending' && pendingCount > 0 ? (
               <span
-                className="inline-flex items-center gap-1 rounded-full bg-[var(--partbg)] px-2.5 py-1 text-xs font-bold text-[var(--part)]"
+                className="inline-flex items-center gap-1 rounded-full bg-[var(--partbg)] px-2 py-1 text-[11px] font-bold text-[var(--part)]"
                 title="جارٍ مزامنة التقدم"
               >
                 <span className="h-2 w-2 rounded-full bg-[var(--part)] animate-pulse" />
@@ -108,20 +111,38 @@ export function TopAppBar({
               </span>
             ) : null}
 
-            <button
-              type="button"
-              onClick={onCycleFontSize}
-              className="inline-flex h-11 min-w-11 items-center justify-center rounded-xl border border-border/70 bg-muted/40 px-2 text-sm font-bold text-foreground hover:bg-muted transition-colors cursor-pointer"
-              aria-label="تغيير حجم الخط"
-              title="حجم الخط (ع- / ع / ع+)"
-            >
-              <span>{fontLabel}</span>
-            </button>
+            {/* Compact "أدوات" button consolidating secondary links & utilities */}
+            {onOpenTools && (
+              <button
+                type="button"
+                onClick={onOpenTools}
+                className="inline-flex h-11 items-center gap-1.5 rounded-xl border border-border/80 bg-muted/50 px-2.5 text-xs font-bold text-foreground hover:border-[var(--g)] hover:bg-muted transition-colors cursor-pointer"
+                aria-label="أدوات ومصادر إضافية"
+                title="أدوات ومصادر إضافية"
+              >
+                <Wrench className="h-4 w-4 text-[var(--g)]" strokeWidth={1.9} />
+                <span>أدوات</span>
+              </button>
+            )}
 
+            {/* Settings button (⚙) right next to Tools */}
+            {onOpenSettings && (
+              <button
+                type="button"
+                onClick={onOpenSettings}
+                className="inline-flex h-11 w-11 items-center justify-center rounded-xl text-foreground hover:bg-muted transition-colors cursor-pointer"
+                aria-label="الإعدادات"
+                title="الإعدادات والمظهر والخطوط"
+              >
+                <Settings className="h-5 w-5" strokeWidth={1.9} />
+              </button>
+            )}
+
+            {/* Quick Dark/Light toggle on wider screens (also accessible inside Settings on all sizes) */}
             <button
               type="button"
               onClick={onToggleTheme}
-              className="inline-flex h-11 w-11 items-center justify-center rounded-xl text-foreground hover:bg-muted transition-colors cursor-pointer"
+              className="hidden sm:inline-flex h-11 w-11 items-center justify-center rounded-xl text-foreground hover:bg-muted transition-colors cursor-pointer"
               aria-label={theme === 'dark' ? 'الوضع النهاري' : 'الوضع الليلي'}
               title={theme === 'dark' ? 'الوضع النهاري' : 'الوضع الليلي'}
             >
@@ -132,6 +153,7 @@ export function TopAppBar({
               )}
             </button>
 
+            {/* Notifications Bell */}
             <button
               type="button"
               onClick={onOpenNotifications}
@@ -150,6 +172,7 @@ export function TopAppBar({
               )}
             </button>
 
+            {/* Logout button */}
             <button
               type="button"
               onClick={() => setLogoutConfirmOpen(true)}
@@ -161,9 +184,20 @@ export function TopAppBar({
             </button>
           </div>
         </div>
+
+        {/* Non-blocking in-flow offline status strip (never overlaps Status Bar or blocks TopAppBar taps) */}
+        {syncState === 'offline' && (
+          <div
+            role="status"
+            className="flex items-center justify-center gap-1.5 border-t border-[var(--gold)]/40 bg-[var(--partbg)] px-3 py-1 text-[11px] font-bold text-[var(--part)]"
+          >
+            <WifiOff className="h-3.5 w-3.5 shrink-0" />
+            <span>وضع عدم الاتصال — تقدّمك محفوظ محلياً وسيُزامن تلقائياً عند عودة الإنترنت</span>
+          </div>
+        )}
       </header>
 
-      {/* Explicit Logout Confirmation Dialog (Apple HIG equal-width buttons, error prevention) */}
+      {/* Explicit Logout Confirmation Dialog */}
       <Dialog open={logoutConfirmOpen} onOpenChange={setLogoutConfirmOpen}>
         <DialogContent
           title="تأكيد تسجيل الخروج"

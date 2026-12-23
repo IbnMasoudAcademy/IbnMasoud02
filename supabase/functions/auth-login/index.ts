@@ -4,6 +4,7 @@ import {
   normalizeEmail,
   resolveSafePwaUrl,
   sendCredentialsEmail,
+  sendOtpEmail,
 } from '../_shared/sendEmail.ts';
 
 const corsHeaders = {
@@ -88,6 +89,65 @@ function randomSalt(): string {
   return toHex(bytes.buffer);
 }
 
+function generateOtp6(): string {
+  const arr = new Uint32Array(1);
+  crypto.getRandomValues(arr);
+  return String(100000 + (arr[0] % 900000));
+}
+
+async function checkAndBumpRateLimit(
+  admin: ReturnType<typeof createClient>,
+  identifier: string,
+  maxRequests: number,
+  windowMinutes: number
+): Promise<{ allowed: boolean; minsLeft: number }> {
+  const now = new Date();
+  const { data } = await admin
+    .from('login_attempts')
+    .select('failed_count, first_failed_at, locked_until')
+    .eq('identifier', identifier)
+    .maybeSingle();
+
+  if (data?.locked_until && new Date(data.locked_until).getTime() > now.getTime()) {
+    const minsLeft = Math.max(1, Math.ceil((new Date(data.locked_until).getTime() - now.getTime()) / 60000));
+    return { allowed: false, minsLeft };
+  }
+
+  let count = 1;
+  let firstAt = now.toISOString();
+  if (data?.first_failed_at) {
+    const elapsedMs = now.getTime() - new Date(data.first_failed_at).getTime();
+    if (elapsedMs <= windowMinutes * 60 * 1000) {
+      count = (data.failed_count || 0) + 1;
+      firstAt = data.first_failed_at;
+    }
+  }
+
+  if (count > maxRequests) {
+    const lockedUntil = new Date(new Date(firstAt).getTime() + windowMinutes * 60 * 1000).toISOString();
+    await admin.from('login_attempts').upsert({
+      identifier,
+      failed_count: count,
+      first_failed_at: firstAt,
+      locked_until: lockedUntil,
+      updated_at: now.toISOString(),
+    });
+    const minsLeft = Math.max(1, Math.ceil((new Date(lockedUntil).getTime() - now.getTime()) / 60000));
+    return { allowed: false, minsLeft };
+  }
+
+  await admin.from('login_attempts').upsert({
+    identifier,
+    failed_count: count,
+    first_failed_at: firstAt,
+    locked_until: null,
+    updated_at: now.toISOString(),
+  });
+  return { allowed: true, minsLeft: 0 };
+}
+
+const NEUTRAL_OTP_RESET_MSG =
+  'إذا كان هذا البريد مسجّلاً على حساب نشط، فسيصلك رمز تحقق صالح لمدة 15 دقيقة.';
 function generatePin(len = 4): string {
   const lo = 10 ** (len - 1);
   for (let k = 0; k < 500; k++) {
@@ -261,24 +321,104 @@ Deno.serve(async (req: Request) => {
       return json({ ok: true, status: 'healthy', classes: count ?? 0, ts: new Date().toISOString() });
     }
 
-    // Student Login (seat + PIN)
+    // Student Login (seat OR phone + PIN)
+    // SECURITY EDGE CASE: If phone matches > 1 active student (siblings sharing parent's phone),
+    // explicitly reject and instruct user to log in by seat number (NEVER auto-login first match).
     if (action === 'student_login') {
-      const seatStr = nd(body.seat).replace(/\D/g, '');
+      const rawInput = nd(body.seat ?? body.identifier).trim();
       const pin = nd(body.pin).replace(/\D/g, '');
-      if (!/^\d{1,8}$/.test(seatStr) || !/^\d{4,8}$/.test(pin)) {
-        return json({ ok: false, msg: 'اكتب رقم الجلوس والرقم السري بالأرقام (4 إلى 8 أرقام)' });
+      if (!rawInput || !/^\d{4,8}$/.test(pin)) {
+        return json({ ok: false, msg: 'اكتب رقم الجلوس (أو الهاتف المسجّل) والرقم السري بالأرقام (4 إلى 8 أرقام)' });
       }
-      const seat = Number(seatStr);
-      const lockKey = `student:${seat}`;
-      const lockedMsg = await checkLockout(admin, lockKey);
-      if (lockedMsg) return json({ ok: false, msg: lockedMsg });
 
-      const { data: student } = await admin
-        .from('students')
-        .select('seat, auth_user_id, name, class_id, is_active, is_coordinator, login_count')
-        .eq('seat', seat)
-        .maybeSingle();
+      type StudentLoginRow = {
+        seat: number;
+        auth_user_id: string | null;
+        name: string;
+        class_id: string;
+        is_active: boolean;
+        is_coordinator: boolean;
+        login_count: number;
+      };
 
+      let student: StudentLoginRow | null = null;
+      let lockKey = '';
+
+      if (isValidPhone(rawInput)) {
+        const normPhone = normalizePhone(rawInput);
+        lockKey = `student_phone:${normPhone}`;
+        const lockedMsg = await checkLockout(admin, lockKey);
+        if (lockedMsg) return json({ ok: false, msg: lockedMsg });
+
+        const { data: matches } = await admin
+          .from('students')
+          .select('seat, auth_user_id, name, class_id, is_active, is_coordinator, login_count')
+          .eq('phone', normPhone)
+          .limit(5);
+
+        const rows = (matches || []) as StudentLoginRow[];
+        const activeRows = rows.filter((r) => r.is_active);
+
+        if (activeRows.length > 1 || (activeRows.length === 0 && rows.length > 1)) {
+          return json({
+            ok: false,
+            code: 'ambiguous_phone',
+            msg: 'هذا الرقم مسجّل لأكثر من طالب، يُرجى الدخول برقم الجلوس',
+          });
+        }
+
+        if (activeRows.length === 1) {
+          student = activeRows[0];
+          lockKey = `student:${student.seat}`;
+          const seatLocked = await checkLockout(admin, lockKey);
+          if (seatLocked) return json({ ok: false, msg: seatLocked });
+        } else if (rows.length === 1 && !rows[0].is_active) {
+          return json(
+            {
+              ok: false,
+              auth: true,
+              code: 'account_disabled',
+              msg: 'هذا الحساب موقوف حالياً، تواصل مع إدارة الأكاديمية',
+            },
+            403
+          );
+        }
+      } else {
+        const seatStr = rawInput.replace(/\D/g, '');
+        if (!/^\d{1,8}$/.test(seatStr)) {
+          return json({ ok: false, msg: 'اكتب رقم جلوس صحيح بالأرقام أو رقم الهاتف المسجّل' });
+        }
+        const seat = Number(seatStr);
+        lockKey = `student:${seat}`;
+        const lockedMsg = await checkLockout(admin, lockKey);
+        if (lockedMsg) return json({ ok: false, msg: lockedMsg });
+
+        const { data } = await admin
+          .from('students')
+          .select('seat, auth_user_id, name, class_id, is_active, is_coordinator, login_count')
+          .eq('seat', seat)
+          .maybeSingle();
+        student = (data as StudentLoginRow | null) || null;
+      }
+
+      if (!student) {
+        const lockAfter = await recordFailure(admin, lockKey);
+        return json({ ok: false, msg: lockAfter || 'رقم الجلوس أو الرقم السري غير صحيح' });
+      }
+
+      if (!student.is_active) {
+        return json(
+          {
+            ok: false,
+            auth: true,
+            code: 'account_disabled',
+            msg: 'هذا الحساب موقوف حالياً، تواصل مع إدارة الأكاديمية',
+          },
+          403
+        );
+      }
+
+      const seat = student.seat;
       const { data: cred } = await admin
         .from('auth_credentials')
         .select('pin_hash, pin_salt')
@@ -286,13 +426,9 @@ Deno.serve(async (req: Request) => {
         .eq('account_key', String(seat))
         .maybeSingle();
 
-      if (!student || !cred) {
+      if (!cred) {
         const lockAfter = await recordFailure(admin, lockKey);
         return json({ ok: false, msg: lockAfter || 'رقم الجلوس أو الرقم السري غير صحيح' });
-      }
-
-      if (!student.is_active) {
-        return json({ ok: false, msg: 'هذا الحساب موقوف حالياً، تواصل مع إدارة الأكاديمية' });
       }
 
       const computed = await hashPin(pin, cred.pin_salt);
@@ -360,8 +496,15 @@ Deno.serve(async (req: Request) => {
           .from('staff_users')
           .select('teacher_id, auth_user_id, name, phone, role, is_active, login_count')
           .eq('phone', normPhone)
-          .maybeSingle();
-        staff = data;
+          .limit(3);
+        if (Array.isArray(data) && data.length > 1) {
+          return json({
+            ok: false,
+            code: 'ambiguous_phone',
+            msg: 'هذا الرقم مسجّل لأكثر من حساب كادر، يُرجى الدخول بكود المعلم/المشرف',
+          });
+        }
+        staff = Array.isArray(data) ? data[0] || null : null;
       }
       if (!staff) {
         const { data } = await admin
@@ -382,7 +525,15 @@ Deno.serve(async (req: Request) => {
       }
 
       if (!staff.is_active) {
-        return json({ ok: false, msg: 'تم إيقاف هذا الحساب من قبل إدارة الأكاديمية' });
+        return json(
+          {
+            ok: false,
+            auth: true,
+            code: 'account_disabled',
+            msg: 'تم إيقاف هذا الحساب من قبل إدارة الأكاديمية',
+          },
+          403
+        );
       }
 
       const { data: cred } = await admin
@@ -454,9 +605,19 @@ Deno.serve(async (req: Request) => {
       });
     }
 
-    // Public Self-Registration Request (Student or Teacher)
+    // Public Self-Registration Request (STRICTLY Student or Teacher ONLY — Supervisor roles rejected)
     if (action === 'submit_registration') {
-      const reqType = body.request_type === 'teacher' ? 'teacher' : 'student';
+      const rawReqType = String(body.request_type ?? 'student').trim().toLowerCase();
+      if (rawReqType !== 'student' && rawReqType !== 'teacher') {
+        return json(
+          {
+            ok: false,
+            msg: 'لا يمكن التسجيل الذاتي للأدوار الإشرافية؛ تعيين المشرفين يتم من إدارة الأكاديمية فقط',
+          },
+          403
+        );
+      }
+      const reqType: 'student' | 'teacher' = rawReqType;
       const name = String(body.name || '').trim().replace(/\s+/g, ' ');
       const phone = normalizePhone(body.phone);
       const email = normalizeEmail(body.email);
@@ -477,25 +638,25 @@ Deno.serve(async (req: Request) => {
         return json({ ok: false, msg: 'يرجى اختيار الفرقة الدراسية' });
       }
 
-      // Check existing pending request
-      const { data: existing } = await admin
+      // Check existing pending request (use limit(1), never .single())
+      const { data: existingRows } = await admin
         .from('registration_requests')
         .select('id')
         .eq('phone', phone)
         .eq('status', 'pending')
-        .maybeSingle();
+        .limit(1);
 
-      if (existing) {
+      if (existingRows && existingRows.length > 0) {
         return json({ ok: false, msg: 'يوجد طلب تسجيل سابق قيد المراجعة بنفس رقم الهاتف' });
       }
 
       if (reqType === 'student') {
-        const { data: existingStudent } = await admin
+        const { data: existingStudents } = await admin
           .from('students')
           .select('seat')
           .eq('phone', phone)
-          .maybeSingle();
-        if (existingStudent) {
+          .limit(1);
+        if (existingStudents && existingStudents.length > 0) {
           return json({ ok: false, msg: 'رقم الهاتف مسجل مسبقاً لطالب في الأكاديمية، تواصل مع الإدارة لاستعادة بياناتك' });
         }
 
@@ -621,6 +782,367 @@ Deno.serve(async (req: Request) => {
         email,
         msg: 'تم استلام طلبك بنجاح، ستقوم إدارة الأكاديمية بمراجعته وإرسال بيانات الدخول إليك',
       });
+    }
+
+    // -------------------------------------------------------------------------
+    // Public: Check Registration Status (Rate-limited, ZERO PII, multi-row safe — NO .single())
+    // -------------------------------------------------------------------------
+    if (action === 'check_registration_status') {
+      if (!isValidPhone(body.phone)) {
+        return json({ ok: false, msg: 'يرجى إدخال رقم هاتف صحيح' });
+      }
+      const phone = normalizePhone(body.phone);
+      const rl = await checkAndBumpRateLimit(admin, `reg_status:${phone}`, 5, 15);
+      if (!rl.allowed) {
+        return json(
+          { ok: false, msg: `تم تجاوز الحد المسموح للاستعلام، حاول مجدداً بعد ${rl.minsLeft} دقيقة` },
+          429
+        );
+      }
+
+      const { data: reqRows } = await admin
+        .from('registration_requests')
+        .select('request_type, class_id, status, assigned_seat, created_at')
+        .eq('phone', phone)
+        .order('created_at', { ascending: false })
+        .limit(10);
+
+      // Strictly omit all PII (name, phone, email, notes, subject_note)
+      const sanitized = (reqRows || []).map((r) => ({
+        request_type: r.request_type,
+        class_id: r.class_id || null,
+        status: r.status,
+        assigned_seat: r.status === 'approved' ? r.assigned_seat ?? null : null,
+        created_at: r.created_at,
+      }));
+
+      return json({ ok: true, requests: sanitized });
+    }
+
+    // -------------------------------------------------------------------------
+    // Authenticated: Self-Service Change Own PIN (ALL roles: student + staff)
+    // -------------------------------------------------------------------------
+    if (action === 'change_own_pin') {
+      const authHeader = req.headers.get('Authorization') || '';
+      const jwt = authHeader.replace(/^Bearer\s+/i, '').trim();
+      if (!jwt) {
+        return json({ ok: false, auth: true, msg: 'جلسة الدخول غير صالحة، أعد تسجيل الدخول' }, 401);
+      }
+
+      const { data: userData, error: userErr } = await admin.auth.getUser(jwt);
+      if (userErr || !userData?.user) {
+        return json({ ok: false, auth: true, msg: 'انتهت جلسة الدخول، أعد تسجيل الدخول' }, 401);
+      }
+
+      const meta = (userData.user.app_metadata || {}) as Record<string, string>;
+      const role = meta.role || '';
+      const isStudent = role === 'student';
+      const accountType: 'student' | 'staff' = isStudent ? 'student' : 'staff';
+      const accountKey = isStudent ? String(meta.seat || '').trim() : String(meta.teacher_id || '').trim();
+      const actorName = String(meta.name || accountKey);
+
+      if (!role || !accountKey) {
+        return json({ ok: false, auth: true, msg: 'تعذّر التحقق من هوية الحساب' }, 401);
+      }
+
+      // Live active enforcement
+      if (isStudent) {
+        const { data: st } = await admin
+          .from('students')
+          .select('seat, is_active')
+          .eq('seat', Number(accountKey))
+          .maybeSingle();
+        if (!st || !st.is_active) {
+          return json(
+            { ok: false, auth: true, code: 'account_disabled', msg: 'حسابك موقوف حالياً، تواصل مع الإدارة' },
+            403
+          );
+        }
+      } else {
+        const { data: stf } = await admin
+          .from('staff_users')
+          .select('teacher_id, is_active')
+          .eq('teacher_id', accountKey)
+          .maybeSingle();
+        if (!stf || !stf.is_active) {
+          return json(
+            { ok: false, auth: true, code: 'account_disabled', msg: 'حسابك موقوف حالياً، تواصل مع الإدارة' },
+            403
+          );
+        }
+      }
+
+      const lockKey = `change_pin:${accountType}:${accountKey}`;
+      const lockedMsg = await checkLockout(admin, lockKey);
+      if (lockedMsg) return json({ ok: false, msg: lockedMsg });
+
+      const currentPin = isStudent ? nd(body.current_pin).replace(/\D/g, '') : nd(body.current_pin).trim();
+      const newPin = isStudent ? nd(body.new_pin).replace(/\D/g, '') : nd(body.new_pin).trim();
+
+      if (isStudent && !/^\d{4,8}$/.test(newPin)) {
+        return json({ ok: false, msg: 'الرقم السري الجديد للطالب يجب أن يتكوّن من 4 إلى 8 أرقام فقط' });
+      }
+      if (!isStudent && (newPin.length < 4 || newPin.length > 32)) {
+        return json({ ok: false, msg: 'كلمة المرور الجديدة يجب أن تكون بين 4 و 32 حرفاً أو رقماً' });
+      }
+      if (newPin === currentPin) {
+        return json({ ok: false, msg: 'الرقم السري الجديد يجب أن يختلف عن الرقم السري الحالي' });
+      }
+
+      const { data: cred } = await admin
+        .from('auth_credentials')
+        .select('pin_hash, pin_salt')
+        .eq('account_type', accountType)
+        .eq('account_key', accountKey)
+        .maybeSingle();
+
+      if (!cred) {
+        return json({ ok: false, msg: 'تعذّر العثور على بيانات الاعتماد للحساب' }, 404);
+      }
+
+      const computed = await hashPin(currentPin, cred.pin_salt);
+      let matched = timingSafeEqual(computed, cred.pin_hash);
+      if (!matched && !isStudent && currentPin.toLowerCase() !== currentPin) {
+        const computedLower = await hashPin(currentPin.toLowerCase(), cred.pin_salt);
+        matched = timingSafeEqual(computedLower, cred.pin_hash);
+      }
+      if (!matched) {
+        const lockAfter = await recordFailure(admin, lockKey);
+        return json({ ok: false, msg: lockAfter || 'الرقم السري الحالي غير صحيح' });
+      }
+
+      await clearFailures(admin, lockKey);
+      const nextSalt = randomSalt();
+      const nextHash = await hashPin(newPin, nextSalt);
+      const { error: updErr } = await admin.from('auth_credentials').upsert({
+        account_type: accountType,
+        account_key: accountKey,
+        pin_hash: nextHash,
+        pin_salt: nextSalt,
+        updated_at: new Date().toISOString(),
+      });
+      if (updErr) throw updErr;
+
+      await admin.from('audit_logs').insert({
+        actor_id: accountKey,
+        actor_name: actorName,
+        actor_role: role,
+        action: 'change_own_pin',
+        entity_type: accountType === 'student' ? 'student' : 'staff_user',
+        entity_id: accountKey,
+        details: { self_service: true },
+      });
+
+      return json({ ok: true, msg: 'تم تغيير الرقم السري بنجاح' });
+    }
+
+    // -------------------------------------------------------------------------
+    // Public: Request Email OTP for PIN Reset (15-min OTP, Rate-limited, ALWAYS neutral response)
+    // -------------------------------------------------------------------------
+    if (action === 'request_email_pin_reset') {
+      const email = normalizeEmail(body.email);
+      const requestedKey = nd(body.account_key).trim();
+      if (!isValidEmail(email)) {
+        return json({ ok: false, msg: 'يرجى إدخال بريد إلكتروني صحيح' });
+      }
+
+      // Rate limit: 1 OTP request per 15 minutes per email. Always return neutral response!
+      const rl = await checkAndBumpRateLimit(admin, `otp_req:${email}`, 1, 15);
+      if (!rl.allowed) {
+        return json({ ok: true, msg: NEUTRAL_OTP_RESET_MSG });
+      }
+
+      type MatchCandidate = {
+        account_type: 'student' | 'staff';
+        account_key: string;
+        name: string;
+        label: string;
+      };
+      const candidates: MatchCandidate[] = [];
+
+      const [stRes, stfRes] = await Promise.all([
+        admin
+          .from('students')
+          .select('seat, name, is_active')
+          .ilike('email', email)
+          .eq('is_active', true)
+          .limit(5),
+        admin
+          .from('staff_users')
+          .select('teacher_id, name, is_active')
+          .ilike('email', email)
+          .eq('is_active', true)
+          .limit(5),
+      ]);
+
+      for (const s of stRes.data || []) {
+        candidates.push({
+          account_type: 'student',
+          account_key: String(s.seat),
+          name: s.name,
+          label: `طالب — جلوس #${s.seat}`,
+        });
+      }
+      for (const stf of stfRes.data || []) {
+        candidates.push({
+          account_type: 'staff',
+          account_key: stf.teacher_id,
+          name: stf.name,
+          label: `كادر — ${stf.teacher_id}`,
+        });
+      }
+
+      let target: MatchCandidate | null = null;
+      if (candidates.length === 1) {
+        target = candidates[0];
+      } else if (candidates.length > 1 && requestedKey) {
+        target =
+          candidates.find(
+            (c) => c.account_key.toLowerCase() === requestedKey.toLowerCase()
+          ) || null;
+      }
+
+      // Only issue & send OTP when uniquely matched to an active account; NEVER change existing PIN here!
+      if (target) {
+        const otp = generateOtp6();
+        const salt = randomSalt();
+        const otpHash = await hashPin(otp, salt);
+        const expiresAt = new Date(Date.now() + 15 * 60 * 1000).toISOString();
+
+        await admin.from('pin_reset_otps').insert({
+          account_type: target.account_type,
+          account_key: target.account_key,
+          email,
+          otp_hash: otpHash,
+          otp_salt: salt,
+          attempts: 0,
+          max_attempts: 5,
+          expires_at: expiresAt,
+        });
+
+        await sendOtpEmail({
+          to: email,
+          name: target.name,
+          otp,
+          accountLabel: target.label,
+          expiresMinutes: 15,
+        });
+      }
+
+      // Neutral response ALWAYS — never reveals whether email exists or matched
+      return json({ ok: true, msg: NEUTRAL_OTP_RESET_MSG });
+    }
+
+    // -------------------------------------------------------------------------
+    // Public: Confirm Email OTP & Set New PIN (Single-use, max 5 attempts, 15-min expiry)
+    // -------------------------------------------------------------------------
+    if (action === 'confirm_email_pin_reset') {
+      const email = normalizeEmail(body.email);
+      const otp = nd(body.otp).replace(/\D/g, '');
+      const rawNewPin = nd(body.new_pin).trim();
+      const requestedKey = nd(body.account_key).trim();
+
+      if (!isValidEmail(email) || !/^\d{6}$/.test(otp)) {
+        return json({ ok: false, msg: 'أدخل البريد الإلكتروني ورمز التحقق المكوّن من 6 أرقام' });
+      }
+
+      const lockKey = `otp_confirm:${email}`;
+      const lockedMsg = await checkLockout(admin, lockKey);
+      if (lockedMsg) return json({ ok: false, msg: lockedMsg });
+
+      let q = admin
+        .from('pin_reset_otps')
+        .select('id, account_type, account_key, otp_hash, otp_salt, attempts, max_attempts, expires_at')
+        .eq('email', email)
+        .is('used_at', null)
+        .gt('expires_at', new Date().toISOString())
+        .order('created_at', { ascending: false })
+        .limit(1);
+
+      if (requestedKey) {
+        q = q.ilike('account_key', requestedKey);
+      }
+
+      const { data: otpRows } = await q;
+      const otpRow = Array.isArray(otpRows) ? otpRows[0] : null;
+      if (!otpRow || (otpRow.attempts || 0) >= (otpRow.max_attempts || 5)) {
+        const lockAfter = await recordFailure(admin, lockKey);
+        return json({ ok: false, msg: lockAfter || 'رمز التحقق غير صحيح أو منتهي الصلاحية' });
+      }
+
+      const computedOtp = await hashPin(otp, otpRow.otp_salt);
+      if (!timingSafeEqual(computedOtp, otpRow.otp_hash)) {
+        await admin
+          .from('pin_reset_otps')
+          .update({ attempts: (otpRow.attempts || 0) + 1 })
+          .eq('id', otpRow.id);
+        const lockAfter = await recordFailure(admin, lockKey);
+        return json({ ok: false, msg: lockAfter || 'رمز التحقق غير صحيح أو منتهي الصلاحية' });
+      }
+
+      const isStudent = otpRow.account_type === 'student';
+      const cleanNewPin = isStudent ? rawNewPin.replace(/\D/g, '') : rawNewPin;
+      if (isStudent && !/^\d{4,8}$/.test(cleanNewPin)) {
+        return json({ ok: false, msg: 'الرقم السري الجديد للطالب يجب أن يتكوّن من 4 إلى 8 أرقام فقط' });
+      }
+      if (!isStudent && (cleanNewPin.length < 4 || cleanNewPin.length > 32)) {
+        return json({ ok: false, msg: 'كلمة المرور الجديدة يجب أن تكون بين 4 و 32 حرفاً أو رقماً' });
+      }
+
+      // Verify account is still active before updating credentials
+      if (isStudent) {
+        const { data: st } = await admin
+          .from('students')
+          .select('seat, is_active')
+          .eq('seat', Number(otpRow.account_key))
+          .maybeSingle();
+        if (!st || !st.is_active) {
+          return json({ ok: false, msg: 'هذا الحساب موقوف حالياً، تواصل مع إدارة الأكاديمية' }, 403);
+        }
+      } else {
+        const { data: stf } = await admin
+          .from('staff_users')
+          .select('teacher_id, is_active')
+          .eq('teacher_id', otpRow.account_key)
+          .maybeSingle();
+        if (!stf || !stf.is_active) {
+          return json({ ok: false, msg: 'هذا الحساب موقوف حالياً، تواصل مع إدارة الأكاديمية' }, 403);
+        }
+      }
+
+      const nextSalt = randomSalt();
+      const nextHash = await hashPin(cleanNewPin, nextSalt);
+      const { error: credErr } = await admin.from('auth_credentials').upsert({
+        account_type: otpRow.account_type,
+        account_key: otpRow.account_key,
+        pin_hash: nextHash,
+        pin_salt: nextSalt,
+        updated_at: new Date().toISOString(),
+      });
+      if (credErr) throw credErr;
+
+      await admin
+        .from('pin_reset_otps')
+        .update({ used_at: new Date().toISOString() })
+        .eq('id', otpRow.id);
+
+      await clearFailures(admin, lockKey);
+      await clearFailures(
+        admin,
+        isStudent ? `student:${otpRow.account_key}` : `staff:${otpRow.account_key.toUpperCase()}`
+      );
+
+      await admin.from('audit_logs').insert({
+        actor_id: otpRow.account_key,
+        actor_name: email,
+        actor_role: isStudent ? 'student' : 'staff',
+        action: 'confirm_email_pin_reset',
+        entity_type: isStudent ? 'student' : 'staff_user',
+        entity_id: otpRow.account_key,
+        details: { method: 'email_otp' },
+      });
+
+      return json({ ok: true, msg: 'تم تحديث الرقم السري بنجاح، يمكنك تسجيل الدخول الآن' });
     }
 
     return json({ ok: false, msg: 'طلب غير معروف' }, 400);

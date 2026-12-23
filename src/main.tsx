@@ -8,6 +8,8 @@ import '@fontsource/ibm-plex-sans-arabic/700.css';
 import '@fontsource/readex-pro/500.css';
 import '@fontsource/readex-pro/600.css';
 import '@fontsource/readex-pro/700.css';
+import '@fontsource/noto-naskh-arabic/arabic-400.css';
+import '@fontsource/noto-naskh-arabic/arabic-700.css';
 import App from './App';
 import { notifyOtaAppReady } from '@/lib/otaUpdater';
 import './index.css';

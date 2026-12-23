@@ -51,6 +51,7 @@ import { PageSkeleton } from '@/components/ui/skeleton';
 import { NumberTicker } from '@/components/magicui/NumberTicker';
 import { BlurFade } from '@/components/magicui/BlurFade';
 import { TopAppBar } from '@/components/shared/TopAppBar';
+import { ToolsSheetDialog } from '@/components/shared/ToolsSheetDialog';
 import { GlobalBannerBar } from '@/components/shared/GlobalBannerBar';
 import { NotificationsSheet } from '@/components/shared/NotificationsSheet';
 import { CredentialsModal, type CredentialsPayload } from '@/components/shared/CredentialsModal';
@@ -84,6 +85,7 @@ interface StaffAppProps {
   onToggleTheme: () => void;
   fontSize: FontSizeKey;
   onCycleFontSize: () => void;
+  onOpenSettings?: () => void;
   onLogout: () => void;
   onTimedExamActiveChange?: (active: boolean) => void;
 }
@@ -95,6 +97,7 @@ export function StaffApp({
   onToggleTheme,
   fontSize,
   onCycleFontSize,
+  onOpenSettings,
   onLogout,
   onTimedExamActiveChange,
 }: StaffAppProps) {
@@ -102,6 +105,7 @@ export function StaffApp({
 
   const [tab, setTab] = useState<StaffTab>('home');
   const [previewStudentMode, setPreviewStudentMode] = useState(false);
+  const [toolsOpen, setToolsOpen] = useState(false);
   const [loading, setLoading] = useState(true);
 
   // Scoped data
@@ -489,6 +493,7 @@ export function StaffApp({
           onToggleTheme={onToggleTheme}
           fontSize={fontSize}
           onCycleFontSize={onCycleFontSize}
+          onOpenSettings={onOpenSettings}
           onLogout={onLogout}
           onTimedExamActiveChange={onTimedExamActiveChange}
         />
@@ -562,7 +567,21 @@ export function StaffApp({
         onCycleFontSize={onCycleFontSize}
         unreadCount={unreadNotifs}
         onOpenNotifications={() => setNotifsOpen(true)}
+        onOpenTools={() => setToolsOpen(true)}
+        onOpenSettings={onOpenSettings}
         onLogout={onLogout}
+      />
+
+      <ToolsSheetDialog
+        open={toolsOpen}
+        onOpenChange={setToolsOpen}
+        roleKind="staff"
+        activeSubject={activeSubject}
+        activeClassId={activeClassId}
+        activeClassName={activeClassName}
+        onOpenPreviewStudent={() => setPreviewStudentMode(true)}
+        onOpenRemindBrothers={() => setTab('remind')}
+        onOpenSettings={onOpenSettings}
       />
 
       <main className="mx-auto max-w-5xl px-3.5 sm:px-5 pt-4 app-pb">

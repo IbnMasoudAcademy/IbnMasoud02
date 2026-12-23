@@ -1,9 +1,11 @@
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 import {
+  isEmailRelayConfigured,
   isValidEmail,
   normalizeEmail,
   resolveSafePwaUrl,
   sendCredentialsEmail,
+  sendEmail,
 } from '../_shared/sendEmail.ts';
 
 const corsHeaders = {
@@ -211,7 +213,15 @@ Deno.serve(async (req: Request) => {
       .maybeSingle();
 
     if (!staffRow || !staffRow.is_active) {
-      return json({ ok: false, auth: true, msg: 'حسابك موقوف حالياً، تواصل مع الإدارة' }, 403);
+      return json(
+        {
+          ok: false,
+          auth: true,
+          code: 'account_disabled',
+          msg: 'حسابك موقوف حالياً، تواصل مع الإدارة',
+        },
+        403
+      );
     }
 
     const { data: assigns } = await admin
@@ -528,6 +538,12 @@ Deno.serve(async (req: Request) => {
       if (target.role === 'owner' && ctx.role !== 'owner') {
         return json({ ok: false, msg: 'لا يمكن إعادة تعيين كلمة مرور مدير النظام إلا من المدير نفسه' }, 403);
       }
+      if (target.role === 'general_supervisor' && ctx.role !== 'owner') {
+        return json(
+          { ok: false, msg: 'إعادة تعيين الرقم السري للمشرف العام متاح لمدير النظام (المالك) فقط' },
+          403
+        );
+      }
 
       const plainPin = generatePin(6);
       const salt = randomSalt();
@@ -805,6 +821,85 @@ Deno.serve(async (req: Request) => {
 
       await writeAudit(admin, ctx, 'update_lesson', 'lesson', `${subjectId}:${lessonNo}`, patch);
       return json({ ok: true, lesson });
+    }
+
+    if (action === 'bulk_update_lessons') {
+      const subjectId = String(body.subject_id || '').trim();
+      const mode = String(body.mode || '').trim();
+      if (!subjectId) {
+        return json({ ok: false, msg: 'معرّف المادة مطلوب' }, 400);
+      }
+      if (!['lock_all', 'unlock_up_to', 'unlock_all'].includes(mode)) {
+        return json({ ok: false, msg: 'وضع التحديث الجماعي غير صالح' }, 400);
+      }
+      if (ctx.role === 'assistant') {
+        return json({ ok: false, msg: 'هذا الإجراء متاح للمالك والمشرف والمعلم المسند فقط' }, 403);
+      }
+      if (!(await canAccessSubject(admin, ctx, subjectId))) {
+        return json({ ok: false, msg: 'لا تملك صلاحية تعديل دروس هذه المادة' }, 403);
+      }
+
+      let targetLessonNo: number | null = null;
+      if (mode === 'lock_all') {
+        // Lock every lesson in the subject (clearing any past unlock_at) with ZERO notifications
+        const { error } = await admin
+          .from('lessons')
+          .update({ is_unlocked: false, unlock_at: null })
+          .eq('subject_id', subjectId);
+        if (error) throw error;
+      } else if (mode === 'unlock_all') {
+        const { error } = await admin
+          .from('lessons')
+          .update({ is_unlocked: true })
+          .eq('subject_id', subjectId);
+        if (error) throw error;
+      } else {
+        targetLessonNo = Number(body.lesson_no);
+        if (!Number.isInteger(targetLessonNo) || targetLessonNo < 1) {
+          return json({ ok: false, msg: 'رقم الدرس المستهدف غير صالح' }, 400);
+        }
+        const [uRes, lRes] = await Promise.all([
+          admin
+            .from('lessons')
+            .update({ is_unlocked: true })
+            .eq('subject_id', subjectId)
+            .lte('lesson_no', targetLessonNo),
+          admin
+            .from('lessons')
+            .update({ is_unlocked: false, unlock_at: null })
+            .eq('subject_id', subjectId)
+            .gt('lesson_no', targetLessonNo),
+        ]);
+        if (uRes.error) throw uRes.error;
+        if (lRes.error) throw lRes.error;
+      }
+
+      const { data: updatedRows } = await admin
+        .from('lessons')
+        .select('lesson_no, is_unlocked')
+        .eq('subject_id', subjectId);
+
+      const totalCount = (updatedRows || []).length;
+      const unlockedCount = (updatedRows || []).filter((r) => r.is_unlocked).length;
+      const lockedCount = totalCount - unlockedCount;
+
+      await writeAudit(admin, ctx, 'bulk_update_lessons', 'subject', subjectId, {
+        mode,
+        lesson_no: targetLessonNo,
+        unlocked_count: unlockedCount,
+        locked_count: lockedCount,
+        total_count: totalCount,
+      });
+
+      return json({
+        ok: true,
+        mode,
+        subject_id: subjectId,
+        lesson_no: targetLessonNo,
+        unlocked_count: unlockedCount,
+        locked_count: lockedCount,
+        total_count: totalCount,
+      });
     }
 
     // -------------------------------------------------------------------------
@@ -1321,15 +1416,43 @@ Deno.serve(async (req: Request) => {
     }
 
     // -------------------------------------------------------------------------
-    // 11) ADMIN / SUPERVISOR MANAGEMENT DRAWER
+    // 11) ADMIN / SUPERVISOR MANAGEMENT DRAWER (Strict Owner-Only RBAC for General Supervisor)
     // -------------------------------------------------------------------------
     if (action === 'save_staff') {
       if (!isAdmin(ctx)) return json({ ok: false, msg: 'متاح لمدير النظام والمشرف العام فقط' }, 403);
       const s = body.staff || {};
       const tid = String(s.teacher_id || '').trim().toUpperCase() || `T${Date.now().toString().slice(-4)}`;
-      if (s.role === 'owner' && ctx.role !== 'owner') {
-        return json({ ok: false, msg: 'لا يمكن منح صلاحية مدير النظام إلا من المدير الحالي' }, 403);
+      const allowedStaffRoles = new Set([
+        'owner',
+        'general_supervisor',
+        'class_supervisor',
+        'teacher',
+        'assistant',
+      ]);
+      const nextRole = String(s.role || 'teacher').trim();
+      if (!allowedStaffRoles.has(nextRole)) {
+        return json({ ok: false, msg: 'الدور الوظيفي المحدد غير صالح' }, 400);
       }
+
+      const { data: existingStaff } = await admin
+        .from('staff_users')
+        .select('teacher_id, role, email, is_active')
+        .eq('teacher_id', tid)
+        .maybeSingle();
+
+      if ((nextRole === 'owner' || existingStaff?.role === 'owner') && ctx.role !== 'owner') {
+        return json({ ok: false, msg: 'لا يمكن منح أو تعديل صلاحية مدير النظام إلا من المدير الحالي' }, 403);
+      }
+      if (
+        (nextRole === 'general_supervisor' || existingStaff?.role === 'general_supervisor') &&
+        ctx.role !== 'owner'
+      ) {
+        return json(
+          { ok: false, msg: 'تعيين أو تعديل أو إيقاف المشرف العام متاح لمدير النظام (المالك) فقط' },
+          403
+        );
+      }
+
       const phone = s.phone ? normalizePhone(s.phone) : '';
       let targetEmail = '';
       if (s.email !== undefined) {
@@ -1338,11 +1461,6 @@ Deno.serve(async (req: Request) => {
           return json({ ok: false, msg: 'يرجى إدخال بريد إلكتروني صحيح أو تركه فارغاً' });
         }
       } else {
-        const { data: existingStaff } = await admin
-          .from('staff_users')
-          .select('email')
-          .eq('teacher_id', tid)
-          .maybeSingle();
         targetEmail = normalizeEmail(existingStaff?.email);
       }
 
@@ -1353,7 +1471,7 @@ Deno.serve(async (req: Request) => {
           name: String(s.name || '').trim(),
           phone,
           email: targetEmail,
-          role: s.role || 'teacher',
+          role: nextRole,
           is_active: s.is_active !== false,
         })
         .select('*')
@@ -1404,8 +1522,10 @@ Deno.serve(async (req: Request) => {
 
       await writeAudit(admin, ctx, 'save_staff', 'staff_user', tid, {
         name: saved.name,
+        previous_role: existingStaff?.role || null,
         role: saved.role,
         is_active: saved.is_active,
+        is_new: !existingStaff,
         email_sent: emailSent,
       });
       return json({
@@ -1561,6 +1681,40 @@ Deno.serve(async (req: Request) => {
       }
       await writeAudit(admin, ctx, 'update_settings', 'app_settings', 'bulk', { keys: Object.keys(entries) });
       return json({ ok: true });
+    }
+
+    if (action === 'get_email_relay_status') {
+      if (ctx.role !== 'owner') {
+        return json({ ok: false, msg: 'فحص خدمة البريد متاح لمدير النظام فقط' }, 403);
+      }
+      return json({ ok: true, configured: isEmailRelayConfigured() });
+    }
+
+    if (action === 'test_email_relay') {
+      if (ctx.role !== 'owner') {
+        return json({ ok: false, msg: 'اختبار خدمة البريد متاح لمدير النظام فقط' }, 403);
+      }
+      const to = normalizeEmail(body.to);
+      if (!isValidEmail(to)) {
+        return json({ ok: false, msg: 'أدخل بريداً إلكترونياً صحيحاً للاختبار' }, 400);
+      }
+      const res = await sendEmail({
+        to,
+        subject: 'رسالة اختبار — خدمة البريد في أكاديمية ابن مسعود',
+        text: 'السلام عليكم، هذه رسالة تجريبية تؤكد أن خدمة البريد التلقائي (Gmail Relay) في منصة أكاديمية ابن مسعود تعمل بنجاح.',
+        html: '<div dir="rtl" style="font-family:Tahoma,Arial,sans-serif;padding:16px;background:#F6F3EC;color:#1F1B14;border-radius:12px;"><h2 style="color:#0F6B5C;margin-top:0;">أكاديمية ابن مسعود للعلوم الشرعية</h2><p>السلام عليكم، هذه رسالة تجريبية تؤكد أن خدمة البريد التلقائي (Gmail Relay) تعمل بنجاح.</p></div>',
+      });
+      await writeAudit(admin, ctx, 'test_email_relay', 'system', 'mail_relay', {
+        to,
+        sent: res.sent,
+        reason: res.reason || null,
+      });
+      return json({
+        ok: true,
+        sent: res.sent,
+        reason: res.reason || null,
+        msg: res.sent ? 'تم إرسال الرسالة التجريبية بنجاح' : 'تعذّر إرسال الرسالة التجريبية',
+      });
     }
 
     // -------------------------------------------------------------------------

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { AlertTriangle, Check, Copy, ExternalLink, KeyRound, Mail, MailCheck, MailWarning } from 'lucide-react';
 import { toast } from 'sonner';
 import { copyToClipboard } from '@/lib/clipboard';
-import { buildWaMessage, getCachedPublicAppUrl, waLink } from '@/lib/whatsapp';
+import { buildPreFilledLoginUrl, buildWaMessage, waLink } from '@/lib/whatsapp';
 import { openExternalUrl } from '@/lib/nativeLinks';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
@@ -50,12 +50,13 @@ export function CredentialsModal({
   });
   const waHref = credentials.phone ? waLink(credentials.phone, waMessage) : '';
 
+  const directLoginUrl = buildPreFilledLoginUrl(credentials.accountType, credentials.code);
   const copySummary = [
     `بيانات الدخول — منصة أكاديمية ابن مسعود للعلوم الشرعية`,
     `الاسم: ${credentials.name}`,
     `${codeLabel}: ${credentials.code}`,
     `الرقم السري: ${credentials.pin}`,
-    `الرابط: ${getCachedPublicAppUrl()}`,
+    `رابط الدخول السريع: ${directLoginUrl}`,
   ].join('\n');
 
   const handleCopy = async () => {

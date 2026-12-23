@@ -86,6 +86,14 @@ export function BankAndExamsPanel({
   const [lesAudio, setLesAudio] = useState('');
   const [lesPdf, setLesPdf] = useState('');
 
+  // Bulk lesson lock/unlock confirmation state
+  const [bulkLessonConfirm, setBulkLessonConfirm] = useState<{
+    mode: 'lock_all' | 'unlock_up_to' | 'unlock_all';
+    lessonNo?: number;
+    lessonName?: string;
+  } | null>(null);
+  const [bulkLessonSaving, setBulkLessonSaving] = useState(false);
+
   // Subject 3 Golden Resource Links editor (YouTube + PDF + NotebookLM)
   const [resBookUrl, setResBookUrl] = useState(subject.book_url || '');
   const [resYoutubeUrl, setResYoutubeUrl] = useState(subject.youtube_playlist_url || '');
@@ -245,6 +253,39 @@ export function BankAndExamsPanel({
     }
     toast.success(nextUnlocked ? `تم فتح الدرس ${les.lesson_no} وإشعار الطلاب` : `تم قفل الدرس ${les.lesson_no}`);
     onRefresh();
+  };
+
+  const handleConfirmBulkLessons = async () => {
+    if (!bulkLessonConfirm) return;
+    setBulkLessonSaving(true);
+    try {
+      const res = await callStaffAction<{
+        unlocked_count?: number;
+        locked_count?: number;
+      }>({
+        action: 'bulk_update_lessons',
+        subject_id: subject.subject_id,
+        mode: bulkLessonConfirm.mode,
+        lesson_no: bulkLessonConfirm.lessonNo,
+      });
+      if (!res.ok) {
+        toast.error(res.msg || 'تعذّر تنفيذ التحديث الجماعي للدروس');
+        return;
+      }
+      if (bulkLessonConfirm.mode === 'lock_all') {
+        toast.success(`تم قفل جميع دروس المادة (${res.locked_count ?? lessons.length} درساً) دون إرسال إشعارات`);
+      } else if (bulkLessonConfirm.mode === 'unlock_all') {
+        toast.success(`تم فتح جميع دروس المادة (${res.unlocked_count ?? lessons.length} درساً)`);
+      } else {
+        toast.success(
+          `تم فتح الدروس حتى الدرس ${bulkLessonConfirm.lessonNo} (${res.unlocked_count ?? 0} مفتوح، ${res.locked_count ?? 0} مغلق)`
+        );
+      }
+      setBulkLessonConfirm(null);
+      onRefresh();
+    } finally {
+      setBulkLessonSaving(false);
+    }
   };
 
   const handleSaveLessonDetails = async (e: React.FormEvent) => {
@@ -578,6 +619,115 @@ export function BankAndExamsPanel({
               </form>
             </CardContent>
           </Card>
+
+          {/* Compact Bulk Lesson Lock / Unlock Control Bar */}
+          {lessons.length > 0 && (
+            <Card className="border-border bg-card">
+              <CardContent className="p-3 flex flex-wrap items-center justify-between gap-2.5">
+                <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                  <span className="font-heading font-bold text-foreground">تحكم سريع بالدروس:</span>
+                  <Badge variant="success">
+                    {lessons.filter(isLessonUnlockedNow).length} مفتوح
+                  </Badge>
+                  <Badge variant="muted">
+                    {lessons.length - lessons.filter(isLessonUnlockedNow).length} مغلق
+                  </Badge>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setBulkLessonConfirm({ mode: 'lock_all' })}
+                  >
+                    <Lock className="h-3.5 w-3.5 text-[var(--part)]" />
+                    <span>قفل كل الدروس</span>
+                  </Button>
+
+                  <div className="min-w-[190px] flex-1 sm:flex-initial">
+                    <SelectNative
+                      aria-label="افتح حتى الدرس"
+                      value=""
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        if (!val) return;
+                        if (val === '__all__') {
+                          setBulkLessonConfirm({ mode: 'unlock_all' });
+                          return;
+                        }
+                        const no = Number(val);
+                        const found = lessons.find((l) => l.lesson_no === no);
+                        if (found) {
+                          setBulkLessonConfirm({
+                            mode: 'unlock_up_to',
+                            lessonNo: found.lesson_no,
+                            lessonName: found.name,
+                          });
+                        }
+                      }}
+                    >
+                      <option value="">افتح حتى الدرس...</option>
+                      {lessons.map((l) => (
+                        <option key={l.lesson_no} value={String(l.lesson_no)}>
+                          افتح حتى الدرس {l.lesson_no}: {l.name.slice(0, 32)}
+                        </option>
+                      ))}
+                      <option value="__all__">فتح جميع الدروس ({lessons.length})</option>
+                    </SelectNative>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          )}
+
+          {/* Confirmation Dialog for Bulk Lesson Lock / Unlock */}
+          <Dialog
+            open={Boolean(bulkLessonConfirm)}
+            onOpenChange={(open) => {
+              if (!open && !bulkLessonSaving) setBulkLessonConfirm(null);
+            }}
+          >
+            <DialogContent
+              title={
+                bulkLessonConfirm?.mode === 'lock_all'
+                  ? 'تأكيد قفل جميع دروس المادة'
+                  : bulkLessonConfirm?.mode === 'unlock_all'
+                  ? 'تأكيد فتح جميع دروس المادة'
+                  : `تأكيد الفتح حتى الدرس ${bulkLessonConfirm?.lessonNo ?? ''}`
+              }
+              description={`المادة: ${subject.name}`}
+            >
+              <div className="space-y-4">
+                <p className="text-sm text-muted-foreground leading-relaxed">
+                  {bulkLessonConfirm?.mode === 'lock_all'
+                    ? `سيتم قفل جميع دروس مادة «${subject.name}» (${lessons.length} درساً) فوراً دون إرسال إشعارات للطلاب، ولن تظهر أسئلتها في المذاكرة أو التدريب حتى تُفتح مجدداً.`
+                    : bulkLessonConfirm?.mode === 'unlock_all'
+                    ? `سيتم فتح جميع دروس مادة «${subject.name}» (${lessons.length} درساً) ليتمكن الطلاب من مذاكرتها والتدرّب عليها.`
+                    : `سيتم فتح الدروس من 1 حتى الدرس ${bulkLessonConfirm?.lessonNo} («${bulkLessonConfirm?.lessonName || ''}») وقفل جميع الدروس التي تليه، بحيث يقتصر التدريب والمذاكرة على ما شُرح فقط.`}
+                </p>
+                <div className="grid grid-cols-2 gap-3">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={bulkLessonSaving}
+                    onClick={() => setBulkLessonConfirm(null)}
+                  >
+                    إلغاء
+                  </Button>
+                  <Button
+                    type="button"
+                    variant={bulkLessonConfirm?.mode === 'lock_all' ? 'destructive' : 'default'}
+                    disabled={bulkLessonSaving}
+                    onClick={() => void handleConfirmBulkLessons()}
+                  >
+                    {bulkLessonSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+                    <span>تأكيد التنفيذ</span>
+                  </Button>
+                </div>
+              </div>
+            </DialogContent>
+          </Dialog>
 
           <div className="space-y-2.5">
             {lessons.map((les) => {

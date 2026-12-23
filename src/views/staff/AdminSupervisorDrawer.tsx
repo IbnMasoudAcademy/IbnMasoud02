@@ -3,6 +3,7 @@ import {
   ArrowLeftRight,
   BarChart3,
   Check,
+  Copy,
   History,
   KeyRound,
   Megaphone,
@@ -14,6 +15,8 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { callStaffAction, supabase } from '@/lib/supabase';
+import { copyToClipboard } from '@/lib/clipboard';
+import { buildDirectRegistrationUrl } from '@/lib/whatsapp';
 import type {
   AuditLogRow,
   AuthProfile,
@@ -401,6 +404,34 @@ export function AdminSupervisorDrawer({
             </Card>
           )}
 
+          {/* Direct Class Registration Links (?register=<class_id>) */}
+          <Card className="border-border bg-card">
+            <CardContent className="p-3.5 space-y-2">
+              <div className="font-heading text-xs font-bold text-foreground">
+                روابط التسجيل المباشر للفرق (تفتح نموذج التسجيل بالفرقة المختارة تلقائياً)
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {classes.map((c) => (
+                  <Button
+                    key={c.class_id}
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={async () => {
+                      const url = buildDirectRegistrationUrl(c.class_id);
+                      const ok = await copyToClipboard(url);
+                      if (ok) toast.success(`تم نسخ رابط تسجيل ${c.name}`);
+                      else toast.error('تعذّر النسخ تلقائياً');
+                    }}
+                  >
+                    <Copy className="h-3.5 w-3.5" />
+                    <span>{c.name}</span>
+                  </Button>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+
           <Card>
             <CardHeader>
               <CardTitle className="text-sm">طلبات التسجيل الذاتي قيد المراجعة ({pendingRequests.length})</CardTitle>
@@ -609,7 +640,7 @@ export function AdminSupervisorDrawer({
                     <option value="teacher">معلم</option>
                     <option value="assistant">مساعد معلم</option>
                     <option value="class_supervisor">مشرف فرقة</option>
-                    <option value="general_supervisor">مشرف عام</option>
+                    {isOwner && <option value="general_supervisor">مشرف عام</option>}
                   </SelectNative>
                   <SelectNative value={newStaffClass} onChange={(e) => setNewStaffClass(e.target.value)}>
                     <option value="*">جميع الفرق</option>
@@ -630,6 +661,11 @@ export function AdminSupervisorDrawer({
                       ))}
                   </SelectNative>
                 </div>
+                {!isOwner && (
+                  <p className="text-[11px] text-muted-foreground">
+                    تعيين أو تعديل دور «المشرف العام» متاح لمدير النظام (المالك) فقط.
+                  </p>
+                )}
                 <Button type="submit" className="w-full">
                   إضافة وتوليد الرقم السري
                 </Button>
@@ -640,6 +676,8 @@ export function AdminSupervisorDrawer({
           <div className="space-y-2">
             {staffList.map((st) => {
               const stAssigns = assignments.filter((a) => a.teacher_id === st.teacher_id);
+              const canManageTarget =
+                st.role !== 'owner' && (isOwner || st.role !== 'general_supervisor');
               return (
                 <Card key={st.teacher_id}>
                   <CardContent className="p-3.5 flex flex-wrap items-center justify-between gap-2 text-xs">
@@ -660,7 +698,7 @@ export function AdminSupervisorDrawer({
                         ) : null}
                       </div>
                     </div>
-                    {st.role !== 'owner' && (
+                    {canManageTarget && (
                       <div className="flex flex-wrap gap-1.5">
                         <Button
                           size="sm"
@@ -674,10 +712,14 @@ export function AdminSupervisorDrawer({
                           size="sm"
                           variant={st.is_active ? 'destructive' : 'default'}
                           onClick={async () => {
-                            await callStaffAction({
+                            const res = await callStaffAction({
                               action: 'save_staff',
                               staff: { ...st, is_active: !st.is_active },
                             });
+                            if (!res.ok) {
+                              toast.error(res.msg || 'تعذّر تحديث حالة الحساب');
+                              return;
+                            }
                             toast.success(st.is_active ? 'تم إيقاف الحساب فوراً' : 'تم إعادة تفعيل الحساب');
                             void loadAdminData();
                           }}

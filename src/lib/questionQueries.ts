@@ -44,23 +44,69 @@ function sanitizeSearchTerm(raw: string): string {
 }
 
 /**
- * Fetches ALL active non-reserve, non-exam-only questions for a single subject
- * in deterministic 1,000-row batches via `.range(from, from + 999)` until exhausted.
- * Completely eliminates Supabase's default 1,000-row truncation ceiling without `select('*')`.
+ * Strict lesson-by-lesson gatekeeper:
+ * Returns ONLY active, non-reserve, non-exam-only questions whose `lesson_no` belongs to
+ * the currently unlocked lessons set. Guarantees locked/future lessons NEVER leak into
+ * student study, daily review, custom practice, bookmarks, traps, or mock exams.
  */
-export async function fetchStudentSubjectQuestions(subjectId: string): Promise<QuestionRow[]> {
+export function filterQuestionsByUnlockedLessons(
+  questions: QuestionRow[],
+  unlockedLessonNos: Iterable<number>
+): QuestionRow[] {
+  const allowed = new Set<number>();
+  for (const n of unlockedLessonNos) {
+    if (typeof n === 'number' && Number.isFinite(n) && n > 0) {
+      allowed.add(n);
+    }
+  }
+  if (allowed.size === 0) return [];
+  return questions.filter(
+    (q) =>
+      q &&
+      q.is_active !== false &&
+      !q.is_reserve &&
+      !q.is_exam_only &&
+      allowed.has(q.lesson_no)
+  );
+}
+
+/**
+ * Fetches active non-reserve, non-exam-only questions for a single subject
+ * in deterministic 1,000-row batches via `.range(from, from + 999)` until exhausted.
+ * When `unlockedLessonNos` is provided, strictly restricts the database query to those
+ * unlocked lesson numbers (returning `[]` immediately if no lessons are unlocked yet).
+ */
+export async function fetchStudentSubjectQuestions(
+  subjectId: string,
+  unlockedLessonNos?: number[]
+): Promise<QuestionRow[]> {
   if (!subjectId) return [];
+
+  let scopedLessons: number[] | null = null;
+  if (unlockedLessonNos !== undefined) {
+    scopedLessons = Array.from(
+      new Set(unlockedLessonNos.filter((n) => typeof n === 'number' && Number.isFinite(n) && n > 0))
+    );
+    if (scopedLessons.length === 0) return [];
+  }
+
   const all: QuestionRow[] = [];
   let from = 0;
 
   while (true) {
-    const { data, error } = await supabase
+    let query = supabase
       .from('questions')
       .select(STUDENT_QUESTION_COLUMNS)
       .eq('subject_id', subjectId)
       .eq('is_active', true)
       .eq('is_reserve', false)
-      .eq('is_exam_only', false)
+      .eq('is_exam_only', false);
+
+    if (scopedLessons) {
+      query = query.in('lesson_no', scopedLessons);
+    }
+
+    const { data, error } = await query
       .order('lesson_no', { ascending: true })
       .order('id', { ascending: true })
       .range(from, from + SUPABASE_BATCH_SIZE - 1);
@@ -72,7 +118,7 @@ export async function fetchStudentSubjectQuestions(subjectId: string): Promise<Q
     from += SUPABASE_BATCH_SIZE;
   }
 
-  return all;
+  return scopedLessons ? filterQuestionsByUnlockedLessons(all, scopedLessons) : all;
 }
 
 /**

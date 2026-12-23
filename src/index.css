@@ -40,6 +40,8 @@
   --part: #7A5600;
   --partbg: #FDF3DC;
   --font-scale: 1;
+  --font-reading: "Noto Naskh Arabic", "IBM Plex Sans Arabic", "Noto Sans Arabic", Georgia, serif;
+  --native-status-bar-inset: 0px;
 }
 
 .dark {
@@ -64,10 +66,56 @@
   --partbg: #35280A;
 }
 
+/* Heritage Warm Parchment Theme (Light) */
+:root[data-style="heritage"] {
+  --bg: #F6F3EC;
+  --ink: #1F1B14;
+  --mut: #5A5143;
+  --line: #E2DCCD;
+  --soft: #EDE7DA;
+  --card: #FFFDF8;
+  --g: #0F6B5C;
+  --g2: #158472;
+  --gfield: #0D574B;
+  --onG: #FFFFFF;
+  --gold: #B07A1E;
+  --y: #D89E28;
+  --yink: #2A1D04;
+  --ok: #137352;
+  --okbg: #E4F3EC;
+  --no: #B8322E;
+  --nobg: #FBE9E7;
+  --part: #80550D;
+  --partbg: #F8EED8;
+}
+
+/* Heritage Warm Parchment Theme (Dark) */
+:root[data-style="heritage"].dark {
+  --bg: #121716;
+  --ink: #EDE8DC;
+  --mut: #B0A99A;
+  --line: #2C3634;
+  --soft: #18201F;
+  --card: #1B2221;
+  --g: #4FC3A8;
+  --g2: #6CD4BC;
+  --gfield: #103A33;
+  --onG: #081E1A;
+  --gold: #E0B25C;
+  --y: #E0B25C;
+  --yink: #211703;
+  --ok: #59D2A8;
+  --okbg: #133128;
+  --no: #FF827E;
+  --nobg: #3D1A19;
+  --part: #E6BC6A;
+  --partbg: #352910;
+}
+
 html {
   font-size: calc(16px * var(--font-scale));
   scroll-behavior: smooth;
-  scroll-padding-top: 4.75rem;
+  scroll-padding-top: calc(4.75rem + max(env(safe-area-inset-top, 0px), var(--native-status-bar-inset, 0px)));
   scroll-padding-bottom: 6.75rem;
   overflow-x: hidden;
 }
@@ -90,9 +138,9 @@ h1, h2, h3, h4, .font-heading {
 
 /* Generous line-height for Islamic texts, questions, hadith & chat bubbles */
 .arabic-reading {
-  font-family: var(--font-sans);
+  font-family: var(--font-reading);
   font-size: 1rem;
-  line-height: 1.8;
+  line-height: 1.9;
 }
 
 /* Accessible keyboard focus indicator (WCAG 2.4.11 & 2.4.13) */
@@ -101,9 +149,9 @@ h1, h2, h3, h4, .font-heading {
   outline-offset: 2px;
 }
 
-/* Safe area padding helpers for mobile PWA / Android Capacitor */
+/* Safe area padding helpers for mobile PWA / Android 14-15 Edge-to-Edge Capacitor WebView */
 .safe-top {
-  padding-top: env(safe-area-inset-top, 0px);
+  padding-top: max(env(safe-area-inset-top, 0px), var(--native-status-bar-inset, 0px));
 }
 
 .safe-bottom {
